@@ -88,6 +88,13 @@
     let soundMuted = false;
     let bgmInterval = null;
     let bgmStep = 0;
+    let bgmBusGain = null;
+
+    const BGM_TEMPO_MULTIPLIER = 1; // Giữ nhịp bình thường (1x), không tăng tốc độ
+    const BGM_BASE_INTERVAL_MS = 145;
+    const BGM_BASS_GAIN = 0.61;
+    const BGM_MELODY_GAIN = 0.41;
+    const BGM_MASTER_GAIN = 1.00;
 
     function ensureAudioContext() {
         if (soundMuted) return null;
@@ -101,6 +108,26 @@
             });
         }
         return audioCtx;
+    }
+
+    function getBgmOutputNode(ctxInstance) {
+        if (bgmBusGain) return bgmBusGain;
+
+        const compressor = ctxInstance.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, ctxInstance.currentTime);
+        compressor.knee.setValueAtTime(18, ctxInstance.currentTime);
+        compressor.ratio.setValueAtTime(8, ctxInstance.currentTime);
+        compressor.attack.setValueAtTime(0.003, ctxInstance.currentTime);
+        compressor.release.setValueAtTime(0.12, ctxInstance.currentTime);
+
+        const masterGain = ctxInstance.createGain();
+        masterGain.gain.setValueAtTime(BGM_MASTER_GAIN, ctxInstance.currentTime);
+
+        compressor.connect(masterGain);
+        masterGain.connect(ctxInstance.destination);
+
+        bgmBusGain = compressor;
+        return bgmBusGain;
     }
 
     function toggleSoundMute() {
@@ -129,7 +156,10 @@
         const ctxInstance = ensureAudioContext();
         if (!ctxInstance) return;
 
+        const outNode = getBgmOutputNode(ctxInstance);
         const now = ctxInstance.currentTime;
+        const noteDur = Math.max(0.02, 0.14 / Math.sqrt(BGM_TEMPO_MULTIPLIER));
+
         const bassFreq = BGM_BASS_LINE[bgmStep % BGM_BASS_LINE.length];
         if (bassFreq > 0) {
             const osc = ctxInstance.createOscillator();
@@ -137,12 +167,12 @@
             osc.type = "triangle";
             osc.frequency.setValueAtTime(bassFreq, now);
             gain.gain.setValueAtTime(0.001, now);
-            gain.gain.linearRampToValueAtTime(0.06, now + 0.01);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            gain.gain.linearRampToValueAtTime(BGM_BASS_GAIN, now + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + noteDur);
             osc.connect(gain);
-            gain.connect(ctxInstance.destination);
+            gain.connect(outNode);
             osc.start(now);
-            osc.stop(now + 0.15);
+            osc.stop(now + noteDur + 0.006);
         }
 
         const melFreq = BGM_MELODY_LINE[bgmStep % BGM_MELODY_LINE.length];
@@ -152,12 +182,12 @@
             osc.type = "triangle";
             osc.frequency.setValueAtTime(melFreq, now);
             gain.gain.setValueAtTime(0.001, now);
-            gain.gain.linearRampToValueAtTime(0.035, now + 0.008);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            gain.gain.linearRampToValueAtTime(BGM_MELODY_GAIN, now + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + noteDur * 0.92);
             osc.connect(gain);
-            gain.connect(ctxInstance.destination);
+            gain.connect(outNode);
             osc.start(now);
-            osc.stop(now + 0.13);
+            osc.stop(now + noteDur + 0.006);
         }
         bgmStep++;
     }
@@ -165,7 +195,8 @@
     function startBGM() {
         if (bgmInterval || soundMuted) return;
         bgmStep = 0;
-        bgmInterval = setInterval(playBGMTick, 145);
+        const intervalMs = Math.max(2, BGM_BASE_INTERVAL_MS / BGM_TEMPO_MULTIPLIER);
+        bgmInterval = setInterval(playBGMTick, intervalMs);
     }
 
     function stopBGM() {
@@ -2029,9 +2060,8 @@
                     playJumpSound();
                     spawnHitSparks(myCenterX, this.y + this.height, this.color, 6);
                 } else {
-                    const awayDir = threat.proj.direction === 1 ? 0 : 0;
                     const perpDir = myCenterX < canvas.width * 0.5 ? 1 : -1;
-                    this.vx += (awayDir || perpDir) * this.moveSpeed * 0.65;
+                    this.vx += perpDir * this.moveSpeed * 0.65;
                 }
 
                 if (this.skillCooldown <= 0 && (this.skillType === "blink_strike" || this.skillType === "dash_thrust")) {
