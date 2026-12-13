@@ -66,8 +66,10 @@
         <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b>
     </div>
     <div>
-        <span class="p2-text">P2 Chiêu:</span> <b>/</b> | <b>Quái:</b> <b>L</b> | <span class="zombie-text">RỒNG 3 ĐẦU & ZOMBIE:</span>
-        <b>Icon Hồi Chiêu & Rớt Máu/TNT</b>
+        <span class="p2-text">P2:</span>
+        <b>←/→/↑</b> | Đánh: <b>Enter</b> | Đổi VK: <b>P</b> | Chiêu: <b>/</b> | Quái: <b>L</b> | Ném giáo: <b>Shift</b>
+        |
+        <span class="zombie-text">Zombie & Rồng 3 Đầu</span>
     </div>
 </div>
 
@@ -78,6 +80,7 @@
     const GRAVITY = 0.6;
     const GROUND_Y = 360;
     const MONSTER_BONUS_HP = 45;
+    const MONSTER_DURATION_MAX = 600;
     const MONSTER_COOLDOWN_MAX = 180;
 
     // ==================== WEB AUDIO API SOUND & BGM ENGINE ====================
@@ -1622,6 +1625,7 @@
             this.isThreeHeadDragon = isThreeHeadDragon;
             this.baseScale = profile.scale || 1;
             this.isMonster = false;
+            this.monsterTimer = 0;
             this.monsterCooldown = 0;
             this.scale = this.baseScale;
             this.width = 36 * this.scale;
@@ -1675,6 +1679,7 @@
             this.afterimageTick = 0;
             this.aiDecisionTimer = 0;
             this.aiDesiredDir = 0;
+            this.aiEvadeCooldown = 0;
         }
 
         getActiveTargets(targetList) {
@@ -1703,6 +1708,23 @@
             }
         }
 
+        spawnDashTrail(startX, endX, cy) {
+            const steps = 4;
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const px = startX + (endX - startX) * t;
+                afterimages.push(new Afterimage({
+                    centerX: px + this.width / 2, topY: this.y,
+                    color: this.skillColor, accent: this.accent, facing: this.facing,
+                    scale: this.scale, walkCycle: this.walkCycle, isRanged: this.isRanged,
+                    isAttacking: true, meleeWeapon: this.meleeWeapon, rangedWeapon: this.rangedWeapon,
+                    isMonster: this.isMonster, isDragon: false, wingPhase: this.wingPhase,
+                    profileId: this.profile.id
+                }));
+            }
+            spawnHitSparks(endX + this.width / 2, cy, this.skillColor, 12);
+        }
+
         useSpecialSkill(targetList = null) {
             if (this.skillCooldown > 0) return;
             if (this.isThreeHeadDragon) {
@@ -1718,33 +1740,26 @@
             const dmg = Math.round(this.skillDamage * bonusMult);
             const cx = this.x + this.width / 2;
             const cy = this.y + this.height * 0.45;
+            const oldX = this.x;
 
             playSkillSound();
             spawnFloatingText(cx, this.y - 18, `${this.skillName.toUpperCase()}!`, this.skillColor, 14);
 
-            for (let i = 0; i < 3; i++) {
-                afterimages.push(new Afterimage({
-                    centerX: cx - this.facing * i * 16, topY: this.y,
-                    color: this.skillColor, accent: this.accent, facing: this.facing,
-                    scale: this.scale, walkCycle: this.walkCycle, isRanged: this.isRanged,
-                    isAttacking: true, meleeWeapon: this.meleeWeapon, rangedWeapon: this.rangedWeapon,
-                    isMonster: this.isMonster, isDragon: false, wingPhase: this.wingPhase,
-                    profileId: this.profile.id
-                }));
-            }
-
             if (this.skillType === "blink_strike") {
                 const dashDist = 145 * this.facing;
                 this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
+                this.spawnDashTrail(oldX, this.x, cy);
                 slashes.push(new SlashEffect(this.x + this.width / 2 + this.facing * 20, cy, this.facing, this.meleeReach + 24, this.skillColor, false));
-                this.applySkillDamageToArea(targetList, this.x - 25, this.y, this.width + 50, this.height, dmg, 10, -4.5, "ÁM KÍCH");
+                this.applySkillDamageToArea(targetList, this.x - 30, this.y, this.width + 60, this.height, dmg, 10, -4.5, "ÁM KÍCH");
                 triggerScreenShake(7, 8);
             } else if (this.skillType === "dash_thrust") {
                 const dashDist = 115 * this.facing;
                 this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
+                this.spawnDashTrail(oldX, this.x, cy);
                 slashes.push(new SlashEffect(this.x + this.width / 2, cy, this.facing, this.meleeReach + 34, this.skillColor, true));
-                const hitX = this.facing === 1 ? this.x : this.x - 115;
-                this.applySkillDamageToArea(targetList, hitX, this.y + 8, 115 + this.width, this.height - 10, dmg, 12, -5, "XUYÊN PHÁ");
+                const hitX = this.facing === 1 ? Math.min(oldX, this.x) : this.x - 65;
+                const hitW = Math.abs(this.x - oldX) + this.width + 65;
+                this.applySkillDamageToArea(targetList, hitX, this.y + 6, hitW, this.height - 8, dmg, 12, -5, "XUYÊN PHÁ");
                 triggerScreenShake(8, 9);
             } else if (this.skillType === "triple_shot") {
                 const anglesVy = [-2.2, 0, 2.2];
@@ -1841,10 +1856,11 @@
             this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x));
         }
 
-        toggleMonsterForm() {
-            if (!this.isMonster && this.monsterCooldown > 0) return;
-            this.isMonster = !this.isMonster;
-            if (this.isMonster) {
+        toggleMonsterForm(forceOff = false) {
+            if (!this.isMonster) {
+                if (forceOff || this.monsterCooldown > 0) return;
+                this.isMonster = true;
+                this.monsterTimer = MONSTER_DURATION_MAX;
                 this.applySizeScale(Math.min(1.75, this.baseScale * 1.25));
                 this.color = "#ff0055";
                 this.accent = "#ffe66d";
@@ -1856,7 +1872,10 @@
                 playDragonFireSound(false);
                 spawnFloatingText(this.x + this.width / 2, this.y - 16, "HÓA QUÁI!", "#ff4d6d", 15);
                 triggerScreenShake(9, 12);
+                spawnMonsterAura(this.x, this.y, this.width, this.height, this.color);
             } else {
+                this.isMonster = false;
+                this.monsterTimer = 0;
                 this.applySizeScale(this.baseScale);
                 this.color = this.baseColor;
                 this.accent = this.profile.accent || "#ffffff";
@@ -1865,8 +1884,8 @@
                 this.meleeDamage = this.baseMeleeDamage;
                 this.rangedDamage = this.baseRangedDamage;
                 this.monsterCooldown = MONSTER_COOLDOWN_MAX;
+                spawnMonsterAura(this.x, this.y, this.width, this.height, this.color);
             }
-            spawnMonsterAura(this.x, this.y, this.width, this.height, this.color);
         }
 
         switchWeapon() {
@@ -1937,51 +1956,161 @@
             return {x: hitX, y: this.y + 14 * this.scale, width: reach, height: 46 * this.scale};
         }
 
+        detectIncomingThreat() {
+            const myCenterX = this.x + this.width / 2;
+            const myCenterY = this.y + this.height * 0.55;
+            let nearestThreat = null;
+            let bestDist = 195;
+
+            for (let i = 0; i < projectiles.length; i++) {
+                const p = projectiles[i];
+                if (!p || !p.active || p.owner === this) continue;
+
+                const projCenterX = p.x + p.width / 2;
+                const projCenterY = p.y + p.height / 2;
+                const movingTowardMe = (p.direction === 1 && projCenterX <= myCenterX + 20) ||
+                    (p.direction === -1 && projCenterX >= myCenterX - 20);
+                if (!movingTowardMe) continue;
+
+                const distX = Math.abs(myCenterX - projCenterX);
+                const dy = projCenterY - myCenterY;
+                if (distX < bestDist && Math.abs(dy) < this.height * 0.65) {
+                    bestDist = distX;
+                    nearestThreat = {proj: p, distX, dy};
+                }
+            }
+            return nearestThreat;
+        }
+
+        shouldUseSmartSkill(opponent, absDx, absDy) {
+            if (this.skillCooldown > 0 || !opponent) return false;
+
+            if (this.isThreeHeadDragon) {
+                return absDx >= 110 && absDx <= 490 && absDy < 85;
+            }
+
+            switch (this.skillType) {
+                case "blink_strike":
+                case "dash_thrust":
+                    return absDx >= 105 && absDx <= 235 && absDy < 65;
+                case "triple_shot":
+                case "void_blast":
+                case "wave_slash":
+                    return absDx >= 120 && absDx <= 470 && absDy < 60;
+                case "shockwave":
+                    return absDx <= 155 && absDy < 75;
+                case "berserk_slam":
+                    return (absDx <= 165 && absDy < 75) || (this.hp < this.maxHp * 0.55 && absDx <= 220);
+                default:
+                    return absDx >= 110 && absDx <= 360;
+            }
+        }
+
         updateBotAI(opponent) {
             if (!opponent) return 7;
-            const dx = opponent.x - this.x;
+            if (this.aiEvadeCooldown > 0) this.aiEvadeCooldown--;
+
+            const myCenterX = this.x + this.width / 2;
+            const oppCenterX = opponent.x + opponent.width / 2;
+            const dx = oppCenterX - myCenterX;
             const absDx = Math.abs(dx);
-            const dy = opponent.y - this.y;
-            this.facing = dx >= 0 ? 1 : -1;
-            if (!this.isMonster && this.monsterCooldown <= 0 && this.hp < this.maxHp * 0.5 && Math.random() < 0.03) {
+            const absDy = Math.abs(opponent.y - this.y);
+            const dirToOpp = dx >= 0 ? 1 : -1;
+
+            const threat = this.detectIncomingThreat();
+            let evading = false;
+
+            if (threat && this.aiEvadeCooldown <= 0) {
+                evading = true;
+                this.aiEvadeCooldown = 14;
+
+                if (this.isGrounded && threat.dy > -12) {
+                    this.vy = -this.jumpPower;
+                    playJumpSound();
+                    spawnHitSparks(myCenterX, this.y + this.height, this.color, 6);
+                } else {
+                    const awayDir = threat.proj.direction === 1 ? 0 : 0;
+                    const perpDir = myCenterX < canvas.width * 0.5 ? 1 : -1;
+                    this.vx += (awayDir || perpDir) * this.moveSpeed * 0.65;
+                }
+
+                if (this.skillCooldown <= 0 && (this.skillType === "blink_strike" || this.skillType === "dash_thrust")) {
+                    this.facing = dirToOpp;
+                    this.useSpecialSkill(opponent);
+                    return 7;
+                }
+            }
+
+            this.facing = dirToOpp;
+
+            if (!this.isMonster && this.monsterCooldown <= 0 &&
+                (this.hp < this.maxHp * 0.52 || (absDx < 140 && opponent.hp < opponent.maxHp * 0.5)) &&
+                Math.random() < 0.05) {
                 this.toggleMonsterForm();
             }
-            if (this.skillCooldown <= 0 && absDx >= 110 && Math.random() < 0.07) {
+
+            if (this.shouldUseSmartSkill(opponent, absDx, absDy) && Math.random() < 0.16) {
                 this.useSpecialSkill(opponent);
                 return 7;
             }
+
+            const effectiveMeleeRange = this.meleeReach * (this.isMonster ? 1.18 : 1) + 12;
+
             if (this.aiDecisionTimer <= 0) {
-                this.aiDecisionTimer = 15 + Math.floor(Math.random() * 14);
-                if (absDx < 140) {
+                this.aiDecisionTimer = 10 + Math.floor(Math.random() * 10);
+
+                if (absDx <= effectiveMeleeRange) {
                     this.isRanged = false;
-                    this.aiDesiredDir = dx >= 0 ? 1 : -1;
-                } else if (absDx > 240) {
-                    this.isRanged = Math.random() < 0.75;
-                    this.aiDesiredDir = dx >= 0 ? 1 : -1;
+                    this.aiDesiredDir = dirToOpp;
+                } else if (absDx <= 245) {
+                    const lowHp = this.hp < this.maxHp * 0.35;
+                    this.isRanged = lowHp && this.rangedDamage >= this.meleeDamage * 0.7;
+                    this.aiDesiredDir = dirToOpp;
                 } else {
-                    this.aiDesiredDir = dx >= 0 ? 1 : -1;
+                    this.isRanged = true;
+                    const keepDistance = this.profile.id === "storm_mage" || this.profile.id === "frost_archer" || this.profile.id === "flame_gunner";
+                    this.aiDesiredDir = (keepDistance && absDx < 320 && this.hp < this.maxHp * 0.6) ? -dirToOpp : dirToOpp;
                 }
             } else {
                 this.aiDecisionTimer--;
             }
-            if (this.aiDesiredDir !== 0 && absDx > 95) {
-                this.vx += this.aiDesiredDir * this.moveSpeed * 0.35;
+
+            if (!evading && this.aiDesiredDir !== 0) {
+                if (absDx > effectiveMeleeRange * 0.75 || this.aiDesiredDir === -dirToOpp) {
+                    this.vx += this.aiDesiredDir * this.moveSpeed * 0.38;
+                }
             }
-            if (this.isGrounded && dy < -45 && absDx < 220 && Math.random() < 0.05) {
+
+            if (!evading && this.isGrounded && opponent.y < this.y - 42 && absDx < 230 && Math.random() < 0.06) {
                 this.vy = -this.jumpPower;
                 playJumpSound();
             }
-            if (!this.isRanged && absDx <= this.meleeReach + 12) {
+
+            if (!this.isRanged && this.canThrowSpear() && this.throwCooldown <= 0 &&
+                absDx >= effectiveMeleeRange + 15 && absDx <= 210 && absDy < 45 && Math.random() < 0.12) {
+                this.throwSpear();
+            } else if (!this.isRanged && absDx <= effectiveMeleeRange && absDy < 65) {
                 this.attack();
-            } else if (this.isRanged && absDx >= 100 && Math.random() < 0.1) {
-                this.attack();
+            } else if (this.isRanged && absDx >= effectiveMeleeRange + 25 && absDy < 75 && this.attackCooldown <= 0) {
+                if (Math.random() < 0.24) {
+                    this.attack();
+                }
             }
+
             return 7;
         }
 
         update(targetList) {
             if (this.hitFlash > 0) this.hitFlash--;
-            if (this.monsterCooldown > 0) this.monsterCooldown--;
+            if (this.isMonster) {
+                if (this.monsterTimer > 0) {
+                    this.monsterTimer--;
+                } else {
+                    this.toggleMonsterForm(true);
+                }
+            } else if (this.monsterCooldown > 0) {
+                this.monsterCooldown--;
+            }
             if (this.throwCooldown > 0) this.throwCooldown--;
             if (this.specialCooldown > 0) this.specialCooldown--;
             if (this.skillCooldown > 0) this.skillCooldown--;
@@ -2668,7 +2797,6 @@
         ctx.lineJoin = "round";
 
         if (kind === "monster") {
-            // Biểu tượng sừng quái
             ctx.beginPath();
             ctx.moveTo(cx - 8, cy + 4);
             ctx.lineTo(cx - 11, cy - 8);
@@ -2681,7 +2809,6 @@
             ctx.arc(cx, cy + 3, 6.5, 0, Math.PI * 2);
             ctx.stroke();
         } else if (kind === "triple_shot" || kind === "void_blast") {
-            // Tia năng lượng tỏa
             ctx.beginPath();
             ctx.moveTo(cx - 8, cy);
             ctx.lineTo(cx + 8, cy - 7);
@@ -2691,7 +2818,6 @@
             ctx.lineTo(cx + 8, cy + 7);
             ctx.stroke();
         } else if (kind === "blink_strike" || kind === "dash_thrust") {
-            // Mũi tên lướt nhanh
             ctx.beginPath();
             ctx.moveTo(cx - 9, cy);
             ctx.lineTo(cx + 7, cy);
@@ -2700,7 +2826,6 @@
             ctx.lineTo(cx + 2, cy + 5);
             ctx.stroke();
         } else {
-            // Tia sét / kiếm khí
             ctx.beginPath();
             ctx.moveTo(cx + 3, cy - 9);
             ctx.lineTo(cx - 5, cy + 1);
@@ -2712,38 +2837,32 @@
     }
 
     function drawCooldownSlot({
-                                  x,
-                                  y,
-                                  w,
-                                  h,
-                                  keyLabel,
-                                  title,
-                                  kind,
-                                  accentColor,
-                                  remainingFrames,
-                                  maxFrames,
-                                  activeState = false
+                                  x, y, w, h, keyLabel, title, kind, accentColor,
+                                  remainingFrames, maxFrames, activeState = false, activeRemaining = 0, activeMax = 1
                               }) {
         const isReady = remainingFrames <= 0;
         const ratio = maxFrames > 0 ? Math.max(0, Math.min(1, remainingFrames / maxFrames)) : 0;
         const readyRatio = 1 - ratio;
+        const activeRatio = activeState && activeMax > 0 ? Math.max(0, Math.min(1, activeRemaining / activeMax)) : 0;
 
         ctx.save();
-        // Nền ô
         ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
         ctx.beginPath();
         ctx.roundRect(x, y, w, h, 6);
         ctx.fill();
 
-        // Phần lấp đầy hồi chiêu bên dưới
-        if (!isReady && readyRatio > 0) {
+        if (activeState && activeRatio > 0) {
+            ctx.fillStyle = "rgba(255, 77, 109, 0.16)";
+            ctx.beginPath();
+            ctx.roundRect(x + 1, y + 1, (w - 2) * activeRatio, h - 2, 5);
+            ctx.fill();
+        } else if (!isReady && readyRatio > 0) {
             ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
             ctx.beginPath();
             ctx.roundRect(x + 1, y + h * (1 - readyRatio), w - 2, h * readyRatio - 1, 5);
             ctx.fill();
         }
 
-        // Viền ô
         let borderCol = "#475569";
         if (activeState) borderCol = "#ff4d6d";
         else if (isReady) borderCol = accentColor;
@@ -2759,11 +2878,10 @@
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Vùng biểu tượng bên trái
         const iconBoxSize = h - 8;
         const iconX = x + 4;
         const iconY = y + 4;
-        ctx.fillStyle = isReady ? "rgba(255, 255, 255, 0.07)" : "rgba(2, 6, 23, 0.72)";
+        ctx.fillStyle = isReady || activeState ? "rgba(255, 255, 255, 0.07)" : "rgba(2, 6, 23, 0.72)";
         ctx.beginPath();
         ctx.roundRect(iconX, iconY, iconBoxSize, iconBoxSize, 4);
         ctx.fill();
@@ -2772,16 +2890,14 @@
             iconX + iconBoxSize / 2,
             iconY + iconBoxSize / 2,
             kind,
-            isReady ? accentColor : "#64748b"
+            activeState ? "#ff758f" : (isReady ? accentColor : "#64748b")
         );
 
-        // Nhãn phím góc icon
         ctx.fillStyle = "#ffd166";
         ctx.font = "bold 8.5px Arial";
         ctx.textAlign = "left";
         ctx.fillText(`[${keyLabel}]`, iconX + 2, iconY + 8);
 
-        // Chữ trạng thái & thanh bar bên phải
         const textX = iconX + iconBoxSize + 5;
         const barW = Math.max(24, x + w - textX - 5);
         const barH = 4;
@@ -2791,7 +2907,7 @@
         ctx.font = "bold 9px Arial";
         if (activeState) {
             ctx.fillStyle = "#ff758f";
-            ctx.fillText("ĐANG HÓA QUÁI", textX, y + 12);
+            ctx.fillText(`QUÁI ${(activeRemaining / 60).toFixed(1)}s`, textX, y + 12);
         } else if (isReady) {
             ctx.fillStyle = "#80ed99";
             ctx.fillText(title, textX, y + 12);
@@ -2800,11 +2916,10 @@
             ctx.fillText(`${(remainingFrames / 60).toFixed(1)}s`, textX, y + 12);
         }
 
-        // Thanh tiến trình hồi chiêu
         ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
         ctx.fillRect(textX, barY, barW, barH);
         ctx.fillStyle = activeState ? "#ff4d6d" : (isReady ? accentColor : "#94a3b8");
-        ctx.fillRect(textX, barY, barW * (activeState ? 1 : readyRatio), barH);
+        ctx.fillRect(textX, barY, barW * (activeState ? activeRatio : readyRatio), barH);
 
         ctx.restore();
     }
@@ -2829,7 +2944,8 @@
                     x: x2, y: baseY, w: slotW, h: slotH,
                     keyLabel: "Q", title: "HÓA QUÁI", kind: "monster",
                     accentColor: "#ff4d6d", remainingFrames: player.isMonster ? 0 : player.monsterCooldown,
-                    maxFrames: MONSTER_COOLDOWN_MAX, activeState: player.isMonster
+                    maxFrames: MONSTER_COOLDOWN_MAX, activeState: player.isMonster,
+                    activeRemaining: player.monsterTimer, activeMax: MONSTER_DURATION_MAX
                 });
             }
         } else {
@@ -2847,7 +2963,8 @@
                     x: x2, y: baseY, w: slotW, h: slotH,
                     keyLabel: "L", title: "HÓA QUÁI", kind: "monster",
                     accentColor: "#ff4d6d", remainingFrames: player.isMonster ? 0 : player.monsterCooldown,
-                    maxFrames: MONSTER_COOLDOWN_MAX, activeState: player.isMonster
+                    maxFrames: MONSTER_COOLDOWN_MAX, activeState: player.isMonster,
+                    activeRemaining: player.monsterTimer, activeMax: MONSTER_DURATION_MAX
                 });
             }
         }
@@ -3184,7 +3301,7 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#f8fafc";
         ctx.font = "11.5px Arial";
-        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"}) • [Q]/[L] Hóa Quái`, canvas.width / 2, footerTopY + 26);
+        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"}) • [Q]/[L] Hóa Quái (10s)`, canvas.width / 2, footerTopY + 26);
     }
 
     function drawFightUI() {
