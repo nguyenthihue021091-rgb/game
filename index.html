@@ -62,13 +62,15 @@
 <div class="controls">
     <div>
         <span class="p1-text">P1:</span>
-        Di chuyển: <b>A/D/W</b> | Nhồi chọn: <b>S</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b> | Quái:
+        Di chuyển: <b>A/D/W</b> | Quỳ 1 gối / Nhồi chọn: <b>S</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu:
+        <b>X</b> | Quái:
         <b>Q</b> | Ném giáo:
         <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
-        <b>←/→/↑</b> | Nhồi chọn: <b>↓</b> | Đánh: <b>Enter</b> | Đổi VK: <b>P</b> | Chiêu: <b>/</b> | Quái: <b>L</b> |
+        <b>←/→/↑</b> | Quỳ 1 gối / Nhồi chọn: <b>↓</b> | Đánh: <b>Enter</b> | Đổi VK: <b>P</b> | Chiêu: <b>/</b> | Quái:
+        <b>L</b> |
         Ném giáo: <b>Shift</b> |
         <span class="zombie-text">Zombie & Rồng 3 Đầu</span>
     </div>
@@ -1053,7 +1055,7 @@
         constructor({
                         centerX, topY, color, accent, facing, scale, walkCycle,
                         isRanged, isAttacking, meleeWeapon, rangedWeapon,
-                        isMonster, isDragon, wingPhase, profileId
+                        isMonster, isDragon, wingPhase, profileId, isKneeling = false
                     }) {
             this.centerX = centerX;
             this.topY = topY;
@@ -1070,6 +1072,7 @@
             this.isDragon = isDragon;
             this.wingPhase = wingPhase;
             this.profileId = profileId;
+            this.isKneeling = isKneeling;
             this.life = 11;
             this.maxLife = 11;
         }
@@ -1103,7 +1106,7 @@
                     walkCycle: this.walkCycle, isRanged: this.isRanged,
                     isAttacking: this.isAttacking, meleeWeapon: this.meleeWeapon,
                     rangedWeapon: this.rangedWeapon, isMonster: this.isMonster,
-                    showShadow: false, profileId: this.profileId
+                    showShadow: false, profileId: this.profileId, isKneeling: this.isKneeling
                 });
             }
             ctx.restore();
@@ -1314,16 +1317,19 @@
                 this.vy += GRAVITY;
                 this.isGrounded = false;
             }
-            const absDx = Math.abs((this.x + this.width / 2) - (target.x + target.width / 2));
-            const absDy = Math.abs(this.y - target.y);
-            if (absDx < (this.width / 2 + target.width / 2 + 8) && absDy < 45 && this.attackCooldown <= 0) {
+            const targetBox = target.getHurtbox ? target.getHurtbox() : {
+                x: target.x, y: target.y, width: target.width, height: target.height
+            };
+            const absDx = Math.abs((this.x + this.width / 2) - (targetBox.x + targetBox.width / 2));
+            const overlapsY = this.y + this.height > targetBox.y && this.y < targetBox.y + targetBox.height;
+            if (absDx < (this.width / 2 + targetBox.width / 2 + 8) && overlapsY && this.attackCooldown <= 0) {
                 target.hp = Math.max(0, target.hp - this.damage);
                 target.vx = this.facing * (this.type === "boss" ? 12 : 7);
                 target.vy = this.type === "boss" ? -6 : -3;
                 target.hitFlash = 6;
                 this.attackCooldown = this.type === "boss" ? 48 : 38;
                 playHitSound(this.type === "boss");
-                spawnHitSparks(target.x + target.width / 2, target.y + target.height / 2, "#38b000", 12);
+                spawnHitSparks(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, "#38b000", 12);
             }
         }
 
@@ -1562,8 +1568,11 @@
             for (let idx = targets.length - 1; idx >= 0; idx--) {
                 const target = targets[idx];
                 if (!target || target.hp <= 0 || this.hitIds.has(target)) continue;
-                if (this.x < target.x + target.width && this.x + this.width > target.x &&
-                    this.y < target.y + target.height && this.y + this.height > target.y) {
+                const box = target.getHurtbox ? target.getHurtbox() : {
+                    x: target.x, y: target.y, width: target.width, height: target.height
+                };
+                if (this.x < box.x + box.width && this.x + this.width > box.x &&
+                    this.y < box.y + box.height && this.y + this.height > box.y) {
                     this.hitIds.add(target);
                     target.hp = Math.max(0, target.hp - this.damage);
                     playHitSound(this.isSpecial || this.isWave || this.type === "thrown_spear");
@@ -1574,7 +1583,7 @@
                     target.hitFlash = 7;
                     spawnHitSparks(this.x + this.width / 2, this.y + this.height / 2, this.color, this.isWave ? 20 : 14);
                     if (this.isSpecial) {
-                        spawnFloatingText(target.x + target.width / 2, target.y - 12, `-${this.damage} CHIÊU ĐẶC BIỆT!`, this.color, 14);
+                        spawnFloatingText(box.x + box.width / 2, box.y - 12, `-${this.damage} CHIÊU ĐẶC BIỆT!`, this.color, 14);
                         triggerScreenShake(8, 10);
                     }
                     if (target instanceof ZombieEntity && target.hp <= 0) {
@@ -1690,6 +1699,7 @@
             this.vy = 0;
             this.facing = facing;
             this.isBot = isBot;
+            this.isKneeling = false;
             this.name = profile.name;
             this.baseColor = profile.color;
             this.color = profile.color;
@@ -1735,6 +1745,19 @@
             this.aiEvadeCooldown = 0;
         }
 
+        getHurtbox() {
+            if (!this.isKneeling || this.isThreeHeadDragon) {
+                return {x: this.x, y: this.y, width: this.width, height: this.height};
+            }
+            const kneelOffset = 22 * this.scale;
+            return {
+                x: this.x,
+                y: this.y + kneelOffset,
+                width: this.width,
+                height: Math.max(24 * this.scale, this.height - kneelOffset)
+            };
+        }
+
         getActiveTargets(targetList) {
             return Array.isArray(targetList) ? targetList : (targetList ? [targetList] : []);
         }
@@ -1744,15 +1767,18 @@
             for (let idx = targets.length - 1; idx >= 0; idx--) {
                 const target = targets[idx];
                 if (!target || target.hp <= 0) continue;
-                if (hitX < target.x + target.width && hitX + hitW > target.x &&
-                    hitY < target.y + target.height && hitY + hitH > target.y) {
+                const tBox = target.getHurtbox ? target.getHurtbox() : {
+                    x: target.x, y: target.y, width: target.width, height: target.height
+                };
+                if (hitX < tBox.x + tBox.width && hitX + hitW > tBox.x &&
+                    hitY < tBox.y + tBox.height && hitY + hitH > tBox.y) {
                     target.hp = Math.max(0, target.hp - dmg);
                     target.vx = this.facing * knockX;
                     target.vy = knockY;
                     target.hitFlash = 8;
                     playHitSound(true);
-                    spawnHitSparks(target.x + target.width / 2, target.y + target.height * 0.45, this.skillColor, 20);
-                    spawnFloatingText(target.x + target.width / 2, target.y - 14, `-${dmg}${label ? " " + label : ""}`, this.skillColor, 14);
+                    spawnHitSparks(tBox.x + tBox.width / 2, tBox.y + tBox.height * 0.45, this.skillColor, 20);
+                    spawnFloatingText(tBox.x + tBox.width / 2, tBox.y - 14, `-${dmg}${label ? " " + label : ""}`, this.skillColor, 14);
                     if (target instanceof ZombieEntity && target.hp <= 0) {
                         awardZombieKill(target, this);
                         targets.splice(idx, 1);
@@ -1772,7 +1798,7 @@
                     scale: this.scale, walkCycle: this.walkCycle, isRanged: this.isRanged,
                     isAttacking: true, meleeWeapon: this.meleeWeapon, rangedWeapon: this.rangedWeapon,
                     isMonster: this.isMonster, isDragon: false, wingPhase: this.wingPhase,
-                    profileId: this.profile.id
+                    profileId: this.profile.id, isKneeling: this.isKneeling
                 }));
             }
             spawnHitSparks(endX + this.width / 2, cy, this.skillColor, 12);
@@ -1791,12 +1817,13 @@
             this.attackFrame = 12;
             const bonusMult = this.isMonster ? 1.25 : 1.0;
             const dmg = Math.round(this.skillDamage * bonusMult);
+            const kneelShift = this.isKneeling ? 18 * this.scale : 0;
             const cx = this.x + this.width / 2;
-            const cy = this.y + this.height * 0.45;
+            const cy = this.y + this.height * 0.45 + kneelShift;
             const oldX = this.x;
 
             playSkillSound();
-            spawnFloatingText(cx, this.y - 18, `${this.skillName.toUpperCase()}!`, this.skillColor, 14);
+            spawnFloatingText(cx, this.y - 18 + kneelShift, `${this.skillName.toUpperCase()}!`, this.skillColor, 14);
 
             if (this.skillType === "blink_strike") {
                 const dashDist = 145 * this.facing;
@@ -1818,7 +1845,7 @@
                 const anglesVy = [-2.2, 0, 2.2];
                 const projType = this.rangedWeapon === "gun" ? "bullet" : "arrow";
                 const spawnX = this.facing === 1 ? this.x + this.width + 18 : this.x - 24;
-                const spawnY = this.y + 30 * this.scale;
+                const spawnY = this.y + (30 + (this.isKneeling ? 16 : 0)) * this.scale;
                 anglesVy.forEach(vy => {
                     projectiles.push(new Projectile({
                         x: spawnX, y: spawnY, direction: this.facing, owner: this,
@@ -1830,7 +1857,7 @@
                 triggerScreenShake(6, 7);
             } else if (this.skillType === "berserk_slam") {
                 this.hp = Math.min(this.maxHp, this.hp + 15);
-                spawnFloatingText(cx, this.y - 36, "+15 HP", "#80ed99", 13);
+                spawnFloatingText(cx, this.y - 36 + kneelShift, "+15 HP", "#80ed99", 13);
                 slashes.push(new SlashEffect(cx + 35, cy, 1, 95, this.skillColor, false));
                 slashes.push(new SlashEffect(cx - 35, cy, -1, 95, this.skillColor, false));
                 this.applySkillDamageToArea(targetList, cx - 125, this.y - 10, 250, this.height + 15, dmg, 12, -6.5, "CUỒNG NỘ");
@@ -1839,18 +1866,34 @@
             } else if (this.skillType === "void_blast") {
                 const spawnX = this.facing === 1 ? this.x + this.width + 16 : this.x - 42;
                 projectiles.push(new Projectile({
-                    x: spawnX, y: this.y + 12 * this.scale, direction: this.facing, owner: this,
-                    type: "dragon_fire", damage: dmg, color: this.skillColor,
-                    scale: this.scale * 1.35, fast: true, isMonster: true, isSpecial: true
+                    x: spawnX,
+                    y: this.y + (12 + (this.isKneeling ? 16 : 0)) * this.scale,
+                    direction: this.facing,
+                    owner: this,
+                    type: "dragon_fire",
+                    damage: dmg,
+                    color: this.skillColor,
+                    scale: this.scale * 1.35,
+                    fast: true,
+                    isMonster: true,
+                    isSpecial: true
                 }));
                 this.applySkillDamageToArea(targetList, cx - 95, this.y - 10, 190, this.height + 15, Math.round(dmg * 0.75), 11, -5, "HƯ KHÔNG");
                 triggerScreenShake(11, 13);
             } else {
                 const spawnX = this.facing === 1 ? this.x + this.width + 14 : this.x - 32;
                 projectiles.push(new Projectile({
-                    x: spawnX, y: this.y + 16 * this.scale, direction: this.facing, owner: this,
-                    type: "bullet", damage: dmg, color: this.skillColor,
-                    scale: this.scale * 1.15, isMonster: this.isMonster, isSpecial: true, isWave: true
+                    x: spawnX,
+                    y: this.y + (16 + (this.isKneeling ? 16 : 0)) * this.scale,
+                    direction: this.facing,
+                    owner: this,
+                    type: "bullet",
+                    damage: dmg,
+                    color: this.skillColor,
+                    scale: this.scale * 1.15,
+                    isMonster: this.isMonster,
+                    isSpecial: true,
+                    isWave: true
                 }));
                 triggerScreenShake(7.5, 9);
             }
@@ -1867,8 +1910,9 @@
             this.throwCooldown = this.scale > 1.2 ? 52 : 38;
             playSlashSound();
             const throwDamage = Math.round(this.meleeDamage * 1.25);
+            const kneelShift = this.isKneeling ? 16 * this.scale : 0;
             const spawnX = this.facing === 1 ? this.x + this.width + 18 * this.scale : this.x - 62 * this.scale;
-            const spawnY = this.y + 30 * this.scale;
+            const spawnY = this.y + 30 * this.scale + kneelShift;
             spawnHitSparks(spawnX + 10, spawnY + 4, this.isMonster ? "#e0aaff" : "#ffd166", 7);
             projectiles.push(new Projectile({
                 x: spawnX, y: spawnY, direction: this.facing, owner: this, type: "thrown_spear",
@@ -1947,11 +1991,13 @@
             this.isAttacking = false;
             this.attackCooldown = 10;
             playSlashSound();
-            spawnHitSparks(this.x + this.width / 2, this.y + this.height * 0.45, this.color, 6);
+            const kneelShift = this.isKneeling ? 16 * this.scale : 0;
+            spawnHitSparks(this.x + this.width / 2, this.y + this.height * 0.45 + kneelShift, this.color, 6);
         }
 
         attack() {
             if (this.attackCooldown > 0 || this.isAttacking || this.hp <= 0) return;
+            const kneelShift = (this.isKneeling && !this.isThreeHeadDragon) ? 16 * this.scale : 0;
             if (this.isThreeHeadDragon) {
                 this.isAttacking = true;
                 this.attackFrame = 12;
@@ -1984,7 +2030,7 @@
                 this.attackCooldown = this.rangedCooldown;
                 playGunSound(this.projectileType === "arrow");
                 let spawnX = this.facing === 1 ? this.x + this.width + 22 * this.scale : this.x - 28 * this.scale;
-                let spawnY = this.y + 32 * this.scale;
+                let spawnY = this.y + 32 * this.scale + kneelShift;
                 spawnHitSparks(spawnX, spawnY + 3, this.isMonster ? "#e0aaff" : "#ffeaa7", 5);
                 projectiles.push(new Projectile({
                     x: spawnX, y: spawnY, direction: this.facing, owner: this, type: this.projectileType,
@@ -1998,7 +2044,7 @@
                 this.attackCooldown = this.meleeCooldown;
                 playSlashSound();
                 slashes.push(new SlashEffect(
-                    this.x + this.width / 2 + this.facing * 18 * this.scale, this.y + 36 * this.scale, this.facing,
+                    this.x + this.width / 2 + this.facing * 18 * this.scale, this.y + 36 * this.scale + kneelShift, this.facing,
                     this.meleeReach * (this.isMonster ? 1.18 : 1), this.color, this.meleeWeapon === "spear"
                 ));
             }
@@ -2007,12 +2053,19 @@
         getWeaponHitbox() {
             let reach = this.meleeReach * (this.isMonster ? 1.18 : 1);
             let hitX = this.facing === 1 ? this.x + this.width : this.x - reach;
-            return {x: hitX, y: this.y + 14 * this.scale, width: reach, height: 46 * this.scale};
+            const kneelShift = (this.isKneeling && !this.isThreeHeadDragon) ? 18 * this.scale : 0;
+            return {
+                x: hitX,
+                y: this.y + 14 * this.scale + kneelShift,
+                width: reach,
+                height: Math.max(28 * this.scale, 46 * this.scale - kneelShift * 0.4)
+            };
         }
 
         detectIncomingThreat() {
-            const myCenterX = this.x + this.width / 2;
-            const myCenterY = this.y + this.height * 0.55;
+            const box = this.getHurtbox();
+            const myCenterX = box.x + box.width / 2;
+            const myCenterY = box.y + box.height * 0.55;
             let nearestThreat = null;
             let bestDist = 195;
 
@@ -2028,7 +2081,7 @@
 
                 const distX = Math.abs(myCenterX - projCenterX);
                 const dy = projCenterY - myCenterY;
-                if (distX < bestDist && Math.abs(dy) < this.height * 0.65) {
+                if (distX < bestDist && Math.abs(dy) < box.height * 0.75) {
                     bestDist = distX;
                     nearestThreat = {proj: p, distX, dy};
                 }
@@ -2063,6 +2116,7 @@
         updateBotAI(opponent) {
             if (!opponent || opponent.hp <= 0) return 7;
             if (this.aiEvadeCooldown > 0) this.aiEvadeCooldown--;
+            this.isKneeling = false;
 
             const myCenterX = this.x + this.width / 2;
             const oppCenterX = opponent.x + opponent.width / 2;
@@ -2183,8 +2237,11 @@
                     for (let idx = targets.length - 1; idx >= 0; idx--) {
                         const opponent = targets[idx];
                         if (!opponent || opponent.hp <= 0) continue;
-                        if (hitbox.x < opponent.x + opponent.width && hitbox.x + hitbox.width > opponent.x &&
-                            hitbox.y < opponent.y + opponent.height && hitbox.y + hitbox.height > opponent.y) {
+                        const oBox = opponent.getHurtbox ? opponent.getHurtbox() : {
+                            x: opponent.x, y: opponent.y, width: opponent.width, height: opponent.height
+                        };
+                        if (hitbox.x < oBox.x + oBox.width && hitbox.x + hitbox.width > oBox.x &&
+                            hitbox.y < oBox.y + oBox.height && hitbox.y + hitbox.height > oBox.y) {
                             opponent.hp = Math.max(0, opponent.hp - this.meleeDamage);
                             playHitSound(this.isThreeHeadDragon || this.isMonster || this.scale > 1.2);
                             const knockX = this.isThreeHeadDragon ? 13 : (this.isMonster ? 13 : 8);
@@ -2192,7 +2249,7 @@
                             opponent.vx = this.facing * knockX;
                             opponent.vy = knockY;
                             opponent.hitFlash = 7;
-                            spawnHitSparks(opponent.x + opponent.width / 2, opponent.y + opponent.height * 0.45, this.color, 18);
+                            spawnHitSparks(oBox.x + oBox.width / 2, oBox.y + oBox.height * 0.45, this.color, 18);
                             if (this.isThreeHeadDragon || this.isMonster) {
                                 triggerScreenShake(8, 10);
                             }
@@ -2208,7 +2265,7 @@
             this.x += this.vx;
             this.y += this.vy;
             this.vx *= 0.78;
-            if (Math.abs(this.vx) > 0.35 && this.isGrounded) {
+            if (!this.isKneeling && Math.abs(this.vx) > 0.35 && this.isGrounded) {
                 this.walkCycle += 0.22;
             } else {
                 this.walkCycle = 0;
@@ -2231,7 +2288,8 @@
                         walkCycle: this.walkCycle, isRanged: this.isRanged, isAttacking: this.isAttacking,
                         meleeWeapon: this.meleeWeapon, rangedWeapon: this.rangedWeapon,
                         isMonster: this.isMonster, isDragon: this.isThreeHeadDragon,
-                        wingPhase: this.wingPhase, profileId: this.profile.id
+                        wingPhase: this.wingPhase, profileId: this.profile.id,
+                        isKneeling: this.isKneeling
                     }));
                 }
             } else {
@@ -2413,7 +2471,8 @@
                 accent: this.accent, facing: this.facing, scale: this.scale,
                 walkCycle: this.walkCycle, isRanged: this.isRanged, isAttacking: this.isAttacking,
                 meleeWeapon: this.meleeWeapon, rangedWeapon: this.rangedWeapon,
-                isMonster: this.isMonster, showShadow: true, profileId: this.profile.id
+                isMonster: this.isMonster, showShadow: true, profileId: this.profile.id,
+                isKneeling: this.isKneeling
             });
         }
     }
@@ -2551,11 +2610,12 @@
                                     scale = 1, walkCycle = 0, isRanged = false,
                                     isAttacking = false, meleeWeapon = "sword",
                                     rangedWeapon = "gun", isMonster = false,
-                                    showShadow = false, profileId = ""
+                                    showShadow = false, profileId = "", isKneeling = false
                                 }) {
-        let headY = topY + 12 * scale;
-        let neckY = topY + 24 * scale;
-        let hipY = topY + 52 * scale;
+        const kneelDrop = isKneeling ? 18 * scale : 0;
+        let headY = topY + 12 * scale + kneelDrop;
+        let neckY = topY + 24 * scale + kneelDrop;
+        let hipY = topY + 52 * scale + kneelDrop * 0.75;
         let bottomY = topY + 80 * scale;
         ctx.save();
         if (showShadow) {
@@ -2646,7 +2706,7 @@
             ctx.strokeStyle = "rgba(202, 240, 248, 0.35)";
             ctx.lineWidth = 1.4 * scale;
             ctx.beginPath();
-            ctx.ellipse(centerX, topY + 40 * scale, 22 * scale, 45 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse(centerX, topY + 40 * scale + kneelDrop * 0.5, 22 * scale, 45 * scale, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
         } else if (profileId === "void_overlord") {
@@ -2747,13 +2807,33 @@
         }
         ctx.strokeStyle = color;
         ctx.lineWidth = (isMonster ? 5.2 : 4.2) * scale;
-        let legSwing = Math.sin(walkCycle) * 12 * scale;
-        ctx.beginPath();
-        ctx.moveTo(centerX, hipY);
-        ctx.lineTo(centerX - 10 * scale + legSwing, bottomY);
-        ctx.moveTo(centerX, hipY);
-        ctx.lineTo(centerX + 10 * scale - legSwing, bottomY);
-        ctx.stroke();
+        if (isKneeling) {
+            // Chân sau quỳ gối chống đất
+            const backKneeX = centerX - facing * 6 * scale;
+            const backKneeY = bottomY - 2 * scale;
+            ctx.beginPath();
+            ctx.moveTo(centerX, hipY);
+            ctx.lineTo(backKneeX, backKneeY);
+            ctx.lineTo(centerX - facing * 14 * scale, bottomY);
+            ctx.stroke();
+
+            // Chân trước gập gối đặt bàn chân xuống đất
+            const frontKneeX = centerX + facing * 12 * scale;
+            const frontKneeY = hipY + 8 * scale;
+            ctx.beginPath();
+            ctx.moveTo(centerX, hipY);
+            ctx.lineTo(frontKneeX, frontKneeY);
+            ctx.lineTo(centerX + facing * 14 * scale, bottomY);
+            ctx.stroke();
+        } else {
+            let legSwing = Math.sin(walkCycle) * 12 * scale;
+            ctx.beginPath();
+            ctx.moveTo(centerX, hipY);
+            ctx.lineTo(centerX - 10 * scale + legSwing, bottomY);
+            ctx.moveTo(centerX, hipY);
+            ctx.lineTo(centerX + 10 * scale - legSwing, bottomY);
+            ctx.stroke();
+        }
         let shoulderY = neckY + 6 * scale;
         let handX = centerX + (facing * 18 * scale);
         let handY = shoulderY + 10 * scale;
@@ -3149,6 +3229,7 @@
 
                 if (p1Ready && p2Ready) startMatch();
             } else if (gameState === "fight" || gameState === "zombie") {
+                if (e.code === "ArrowDown") e.preventDefault();
                 const targets = gameState === "zombie" ? zombies : player2;
                 if (e.code === "Space") player1.attack();
                 if (e.code === "KeyE") player1.switchWeapon();
@@ -3174,32 +3255,43 @@
     window.addEventListener("keyup", (e) => keys[e.code] = false);
 
     function handleFightInput() {
-        if (!player1 || player1.hp <= 0) return;
-        if (keys["KeyA"]) {
-            player1.vx += -player1.moveSpeed * 0.35;
-            player1.facing = -1;
-        }
-        if (keys["KeyD"]) {
-            player1.vx += player1.moveSpeed * 0.35;
-            player1.facing = 1;
-        }
-        if (keys["KeyW"] && player1.isGrounded) {
-            player1.vy = -player1.jumpPower;
-            playJumpSound();
+        if (!player1 || player1.hp <= 0) {
+            if (player1) player1.isKneeling = false;
+        } else {
+            player1.isKneeling = Boolean(keys["KeyS"] && player1.isGrounded);
+            if (keys["KeyA"]) {
+                player1.vx += -player1.moveSpeed * (player1.isKneeling ? 0.16 : 0.35);
+                player1.facing = -1;
+            }
+            if (keys["KeyD"]) {
+                player1.vx += player1.moveSpeed * (player1.isKneeling ? 0.16 : 0.35);
+                player1.facing = 1;
+            }
+            if (keys["KeyW"] && player1.isGrounded) {
+                player1.isKneeling = false;
+                player1.vy = -player1.jumpPower;
+                playJumpSound();
+            }
         }
 
-        if (gameState === "fight" && player2 && !player2.isBot && player2.hp > 0) {
-            if (keys["ArrowLeft"]) {
-                player2.vx += -player2.moveSpeed * 0.35;
-                player2.facing = -1;
-            }
-            if (keys["ArrowRight"]) {
-                player2.vx += player2.moveSpeed * 0.35;
-                player2.facing = 1;
-            }
-            if (keys["ArrowUp"] && player2.isGrounded) {
-                player2.vy = -player2.jumpPower;
-                playJumpSound();
+        if (gameState === "fight" && player2 && !player2.isBot) {
+            if (player2.hp <= 0) {
+                player2.isKneeling = false;
+            } else {
+                player2.isKneeling = Boolean(keys["ArrowDown"] && player2.isGrounded);
+                if (keys["ArrowLeft"]) {
+                    player2.vx += -player2.moveSpeed * (player2.isKneeling ? 0.16 : 0.35);
+                    player2.facing = -1;
+                }
+                if (keys["ArrowRight"]) {
+                    player2.vx += player2.moveSpeed * (player2.isKneeling ? 0.16 : 0.35);
+                    player2.facing = 1;
+                }
+                if (keys["ArrowUp"] && player2.isGrounded) {
+                    player2.isKneeling = false;
+                    player2.vy = -player2.jumpPower;
+                    playJumpSound();
+                }
             }
         }
     }
@@ -3374,7 +3466,7 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#f8fafc";
         ctx.font = "11.5px Arial";
-        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"}) • [Q]/[L] Hóa Quái (10s)`, canvas.width / 2, footerTopY + 26);
+        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ 1 gối: [S] / [↓] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, canvas.width / 2, footerTopY + 26);
     }
 
     function drawFightUI() {
