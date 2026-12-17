@@ -62,16 +62,15 @@
 <div class="controls">
     <div>
         <span class="p1-text">P1:</span>
-        Di chuyển: <b>A/D/W</b> | Quỳ 1 gối / Nhồi chọn: <b>S</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu:
-        <b>X</b> | Quái:
-        <b>Q</b> | Ném giáo:
-        <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b>
+        Di chuyển: <b>A/D/W</b> | Quỳ/Lướt thấp: <b>S + Z</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b>
+        | Quái:
+        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
-        <b>←/→/↑</b> | Quỳ 1 gối / Nhồi chọn: <b>↓</b> | Đánh: <b>Enter</b> | Đổi VK: <b>P</b> | Chiêu: <b>/</b> | Quái:
+        <b>←/→/↑</b> | Quỳ/Lướt thấp: <b>↓ + Shift</b> | Đánh: <b>Enter</b> | Đổi VK: <b>P</b> | Chiêu: <b>/</b> | Quái:
         <b>L</b> |
-        Ném giáo: <b>Shift</b> |
+        Ném giáo/Lướt thấp: <b>Shift</b> |
         <span class="zombie-text">Zombie & Rồng 3 Đầu</span>
     </div>
 </div>
@@ -1409,13 +1408,14 @@
     }
 
     class SlashEffect {
-        constructor(x, y, facing, reach, color, isSpear) {
+        constructor(x, y, facing, reach, color, isSpear, isLow = false) {
             this.x = x;
             this.y = y;
             this.facing = facing;
             this.reach = reach;
             this.color = color;
             this.isSpear = isSpear;
+            this.isLow = isLow;
             this.life = 10;
             this.maxLife = 10;
         }
@@ -1446,10 +1446,14 @@
                 ctx.lineTo(this.x + this.facing * this.reach, this.y);
                 ctx.stroke();
             } else {
-                ctx.lineWidth = 10 * alpha;
+                ctx.lineWidth = (this.isLow ? 8.5 : 10) * alpha;
                 ctx.beginPath();
-                const startAngle = this.facing === 1 ? -0.9 : Math.PI + 0.9;
-                const endAngle = this.facing === 1 ? 0.65 : Math.PI - 0.65;
+                const startAngle = this.isLow
+                    ? (this.facing === 1 ? -0.25 : Math.PI + 0.25)
+                    : (this.facing === 1 ? -0.9 : Math.PI + 0.9);
+                const endAngle = this.isLow
+                    ? (this.facing === 1 ? 0.45 : Math.PI - 0.45)
+                    : (this.facing === 1 ? 0.65 : Math.PI - 0.65);
                 ctx.arc(this.x, this.y, this.reach * 0.9, startAngle, endAngle, this.facing === -1);
                 ctx.stroke();
                 ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
@@ -1470,6 +1474,26 @@
                 x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 1.5,
                 i % 2 === 0 ? color : "#fff3b0",
                 2.5 + Math.random() * 3, 16 + Math.floor(Math.random() * 12)
+            ));
+        }
+    }
+
+    function spawnKneelDust(x, y, facing, scale = 1, accent = "#cbd5e1") {
+        const count = 11;
+        for (let i = 0; i < count; i++) {
+            const spreadDir = (i < count * 0.65 ? facing : -facing) * (0.4 + Math.random() * 1.1);
+            const vx = spreadDir * (1.8 + Math.random() * 3.4);
+            const vy = -0.8 - Math.random() * 2.4;
+            const col = i % 3 === 0 ? accent : "#d6ccc2";
+            particles.push(new Particle(
+                x + (Math.random() - 0.5) * 20 * scale,
+                y - 2,
+                vx,
+                vy,
+                col,
+                (2.4 + Math.random() * 2.8) * Math.max(0.85, scale),
+                14 + Math.floor(Math.random() * 10),
+                0.08
             ));
         }
     }
@@ -1700,6 +1724,10 @@
             this.facing = facing;
             this.isBot = isBot;
             this.isKneeling = false;
+            this.kneelLabelCooldown = 0;
+            this.lowDashTimer = 0;
+            this.lowDashCooldown = 0;
+            this.isLowAttack = false;
             this.name = profile.name;
             this.baseColor = profile.color;
             this.color = profile.color;
@@ -1743,6 +1771,18 @@
             this.aiDecisionTimer = 0;
             this.aiDesiredDir = 0;
             this.aiEvadeCooldown = 0;
+        }
+
+        setKneelingState(wantKneel) {
+            const canKneel = Boolean(wantKneel && this.isGrounded && !this.isThreeHeadDragon && this.hp > 0);
+            if (canKneel && !this.isKneeling) {
+                spawnKneelDust(this.x + this.width / 2, GROUND_Y, this.facing, this.scale, this.accent);
+                if (this.kneelLabelCooldown <= 0) {
+                    spawnFloatingText(this.x + this.width / 2, this.y + 8 * this.scale, "QUỲ 1 GỐI", this.accent, 11);
+                    this.kneelLabelCooldown = 50;
+                }
+            }
+            this.isKneeling = canKneel;
         }
 
         getHurtbox() {
@@ -1829,14 +1869,14 @@
                 const dashDist = 145 * this.facing;
                 this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
                 this.spawnDashTrail(oldX, this.x, cy);
-                slashes.push(new SlashEffect(this.x + this.width / 2 + this.facing * 20, cy, this.facing, this.meleeReach + 24, this.skillColor, false));
+                slashes.push(new SlashEffect(this.x + this.width / 2 + this.facing * 20, cy, this.facing, this.meleeReach + 24, this.skillColor, false, this.isKneeling));
                 this.applySkillDamageToArea(targetList, this.x - 30, this.y, this.width + 60, this.height, dmg, 10, -4.5, "ÁM KÍCH");
                 triggerScreenShake(7, 8);
             } else if (this.skillType === "dash_thrust") {
                 const dashDist = 115 * this.facing;
                 this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
                 this.spawnDashTrail(oldX, this.x, cy);
-                slashes.push(new SlashEffect(this.x + this.width / 2, cy, this.facing, this.meleeReach + 34, this.skillColor, true));
+                slashes.push(new SlashEffect(this.x + this.width / 2, cy, this.facing, this.meleeReach + 34, this.skillColor, true, this.isKneeling));
                 const hitX = this.facing === 1 ? Math.min(oldX, this.x) : this.x - 65;
                 const hitW = Math.abs(this.x - oldX) + this.width + 65;
                 this.applySkillDamageToArea(targetList, hitX, this.y + 6, hitW, this.height - 8, dmg, 12, -5, "XUYÊN PHÁ");
@@ -1858,8 +1898,8 @@
             } else if (this.skillType === "berserk_slam") {
                 this.hp = Math.min(this.maxHp, this.hp + 15);
                 spawnFloatingText(cx, this.y - 36 + kneelShift, "+15 HP", "#80ed99", 13);
-                slashes.push(new SlashEffect(cx + 35, cy, 1, 95, this.skillColor, false));
-                slashes.push(new SlashEffect(cx - 35, cy, -1, 95, this.skillColor, false));
+                slashes.push(new SlashEffect(cx + 35, cy, 1, 95, this.skillColor, false, this.isKneeling));
+                slashes.push(new SlashEffect(cx - 35, cy, -1, 95, this.skillColor, false, this.isKneeling));
                 this.applySkillDamageToArea(targetList, cx - 125, this.y - 10, 250, this.height + 15, dmg, 12, -6.5, "CUỒNG NỘ");
                 spawnHitSparks(cx, GROUND_Y - 4, this.skillColor, 26);
                 triggerScreenShake(10, 12);
@@ -1903,9 +1943,41 @@
             return !this.isThreeHeadDragon && !this.isRanged && this.meleeWeapon === "spear";
         }
 
-        throwSpear() {
+        performLowDash(targetList = null) {
+            if (this.isThreeHeadDragon || this.hp <= 0 || !this.isGrounded) return false;
+            if (!this.isKneeling || this.lowDashCooldown > 0) return false;
+
+            this.lowDashCooldown = 36;
+            this.lowDashTimer = 11;
+            this.vx = this.facing * Math.max(10.5, this.moveSpeed * 2.15);
+            playSlashSound();
+            spawnKneelDust(this.x + this.width / 2, GROUND_Y, this.facing, this.scale * 1.15, this.color);
+            spawnFloatingText(this.x + this.width / 2, this.y + 12 * this.scale, "LƯỚT THẤP!", this.accent, 12);
+
+            const dashDmg = Math.max(8, Math.round(this.meleeDamage * 0.85));
+            const reachX = this.facing === 1 ? this.x + this.width : this.x - 76 * this.scale;
+            this.applySkillDamageToArea(
+                targetList,
+                reachX,
+                GROUND_Y - 34 * this.scale,
+                76 * this.scale,
+                34 * this.scale,
+                dashDmg,
+                9.5,
+                -3.5,
+                "LƯỚT THẤP"
+            );
+            return true;
+        }
+
+        throwSpear(targetList = null) {
+            if (this.isKneeling && !this.canThrowSpear()) {
+                this.performLowDash(targetList);
+                return;
+            }
             if (!this.canThrowSpear() || this.throwCooldown > 0 || this.hp <= 0) return;
             this.isAttacking = true;
+            this.isLowAttack = this.isKneeling;
             this.attackFrame = 10;
             this.throwCooldown = this.scale > 1.2 ? 52 : 38;
             playSlashSound();
@@ -1989,6 +2061,7 @@
             if (this.hp <= 0) return;
             this.isRanged = !this.isRanged;
             this.isAttacking = false;
+            this.isLowAttack = false;
             this.attackCooldown = 10;
             playSlashSound();
             const kneelShift = this.isKneeling ? 16 * this.scale : 0;
@@ -2000,6 +2073,7 @@
             const kneelShift = (this.isKneeling && !this.isThreeHeadDragon) ? 16 * this.scale : 0;
             if (this.isThreeHeadDragon) {
                 this.isAttacking = true;
+                this.isLowAttack = false;
                 this.attackFrame = 12;
                 this.attackCooldown = 26;
                 if (this.isRanged) {
@@ -2018,7 +2092,7 @@
                 } else {
                     playSlashSound();
                     slashes.push(new SlashEffect(
-                        this.x + this.width / 2 + this.facing * 20, this.y + 42, this.facing, this.meleeReach, "#ff4d6d", false
+                        this.x + this.width / 2 + this.facing * 20, this.y + 42, this.facing, this.meleeReach, "#ff4d6d", false, false
                     ));
                     triggerScreenShake(7.5, 9);
                 }
@@ -2026,6 +2100,7 @@
             }
             if (this.isRanged) {
                 this.isAttacking = true;
+                this.isLowAttack = this.isKneeling;
                 this.attackFrame = this.scale > 1.2 ? 11 : 8;
                 this.attackCooldown = this.rangedCooldown;
                 playGunSound(this.projectileType === "arrow");
@@ -2040,12 +2115,18 @@
                 }));
             } else {
                 this.isAttacking = true;
+                this.isLowAttack = this.isKneeling;
                 this.attackFrame = this.scale > 1.2 ? 16 : 12;
                 this.attackCooldown = this.meleeCooldown;
                 playSlashSound();
                 slashes.push(new SlashEffect(
-                    this.x + this.width / 2 + this.facing * 18 * this.scale, this.y + 36 * this.scale + kneelShift, this.facing,
-                    this.meleeReach * (this.isMonster ? 1.18 : 1), this.color, this.meleeWeapon === "spear"
+                    this.x + this.width / 2 + this.facing * 18 * this.scale,
+                    this.y + (this.isKneeling ? 54 : 36) * this.scale,
+                    this.facing,
+                    this.meleeReach * (this.isMonster ? 1.18 : 1),
+                    this.color,
+                    this.meleeWeapon === "spear",
+                    this.isKneeling
                 ));
             }
         }
@@ -2053,13 +2134,16 @@
         getWeaponHitbox() {
             let reach = this.meleeReach * (this.isMonster ? 1.18 : 1);
             let hitX = this.facing === 1 ? this.x + this.width : this.x - reach;
-            const kneelShift = (this.isKneeling && !this.isThreeHeadDragon) ? 18 * this.scale : 0;
-            return {
-                x: hitX,
-                y: this.y + 14 * this.scale + kneelShift,
-                width: reach,
-                height: Math.max(28 * this.scale, 46 * this.scale - kneelShift * 0.4)
-            };
+            if (this.isKneeling && !this.isThreeHeadDragon) {
+                const h = 28 * this.scale;
+                return {
+                    x: hitX,
+                    y: GROUND_Y - h,
+                    width: reach,
+                    height: h
+                };
+            }
+            return {x: hitX, y: this.y + 14 * this.scale, width: reach, height: 46 * this.scale};
         }
 
         detectIncomingThreat() {
@@ -2116,7 +2200,7 @@
         updateBotAI(opponent) {
             if (!opponent || opponent.hp <= 0) return 7;
             if (this.aiEvadeCooldown > 0) this.aiEvadeCooldown--;
-            this.isKneeling = false;
+            this.setKneelingState(false);
 
             const myCenterX = this.x + this.width / 2;
             const oppCenterX = opponent.x + opponent.width / 2;
@@ -2195,7 +2279,7 @@
 
             if (!this.isRanged && this.canThrowSpear() && this.throwCooldown <= 0 &&
                 absDx >= effectiveMeleeRange + 15 && absDx <= 210 && absDy < 45 && Math.random() < 0.12) {
-                this.throwSpear();
+                this.throwSpear(opponent);
             } else if (!this.isRanged && absDx <= effectiveMeleeRange && absDy < 65) {
                 this.attack();
             } else if (this.isRanged && absDx >= effectiveMeleeRange + 25 && absDy < 75 && this.attackCooldown <= 0) {
@@ -2209,6 +2293,15 @@
 
         update(targetList) {
             if (this.hitFlash > 0) this.hitFlash--;
+            if (this.kneelLabelCooldown > 0) this.kneelLabelCooldown--;
+            if (this.lowDashCooldown > 0) this.lowDashCooldown--;
+            if (this.lowDashTimer > 0) {
+                this.lowDashTimer--;
+                this.vx = this.facing * Math.max(9.5, this.moveSpeed * 2.0);
+                if (Math.random() < 0.85) {
+                    spawnKneelDust(this.x + this.width / 2, GROUND_Y, -this.facing, this.scale * 0.8, this.accent);
+                }
+            }
             if (this.isMonster) {
                 if (this.monsterTimer > 0) {
                     this.monsterTimer--;
@@ -2260,7 +2353,10 @@
                         }
                     }
                 }
-                if (this.attackFrame <= 0) this.isAttacking = false;
+                if (this.attackFrame <= 0) {
+                    this.isAttacking = false;
+                    this.isLowAttack = false;
+                }
             }
             this.x += this.vx;
             this.y += this.vy;
@@ -2277,9 +2373,12 @@
             } else {
                 this.vy += GRAVITY;
                 this.isGrounded = false;
+                if (this.isKneeling) {
+                    this.isKneeling = false;
+                }
             }
             const speedMag = Math.hypot(this.vx, this.vy);
-            if ((!this.isGrounded && speedMag > 2.2) || Math.abs(this.vx) > 4.2) {
+            if ((!this.isGrounded && speedMag > 2.2) || Math.abs(this.vx) > 4.2 || this.lowDashTimer > 0) {
                 this.afterimageTick++;
                 if (this.afterimageTick % 2 === 0) {
                     afterimages.push(new Afterimage({
@@ -2842,7 +2941,7 @@
             handY = shoulderY + 2 * scale;
         } else if (isAttacking) {
             handX = centerX + (facing * 26 * scale);
-            handY = shoulderY;
+            handY = shoulderY + (isKneeling ? 4 * scale : 0);
         }
         ctx.beginPath();
         ctx.moveTo(centerX, shoulderY);
@@ -2852,7 +2951,7 @@
         ctx.shadowBlur = isMonster ? 14 : 8;
         if (!isRanged) {
             if (meleeWeapon === "sword") {
-                let angle = isAttacking ? 0.15 : -Math.PI / 3;
+                let angle = isAttacking ? (isKneeling ? 0.42 : 0.15) : -Math.PI / 3;
                 ctx.rotate(angle * facing);
                 ctx.strokeStyle = isMonster ? "#f3d5ff" : "#f8fafc";
                 ctx.shadowColor = isMonster ? "#c77dff" : color;
@@ -3235,14 +3334,14 @@
                 if (e.code === "KeyE") player1.switchWeapon();
                 if (e.code === "KeyX") player1.useSpecialSkill(targets);
                 if (e.code === "KeyQ") player1.toggleMonsterForm();
-                if (e.code === "KeyZ") player1.throwSpear();
+                if (e.code === "KeyZ") player1.throwSpear(targets);
 
                 if (gameState === "fight" && !player2.isBot) {
                     if (e.code === "Enter") player2.attack();
                     if (e.code === "KeyP") player2.switchWeapon();
                     if (e.code === "Slash") player2.useSpecialSkill(player1);
                     if (e.code === "KeyL") player2.toggleMonsterForm();
-                    if (e.code === "ShiftLeft" || e.code === "ShiftRight") player2.throwSpear();
+                    if (e.code === "ShiftLeft" || e.code === "ShiftRight") player2.throwSpear(player1);
                 }
             } else if (gameState === "gameover") {
                 if (e.code === "KeyR") startMatch();
@@ -3256,9 +3355,9 @@
 
     function handleFightInput() {
         if (!player1 || player1.hp <= 0) {
-            if (player1) player1.isKneeling = false;
+            if (player1) player1.setKneelingState(false);
         } else {
-            player1.isKneeling = Boolean(keys["KeyS"] && player1.isGrounded);
+            player1.setKneelingState(Boolean(keys["KeyS"]));
             if (keys["KeyA"]) {
                 player1.vx += -player1.moveSpeed * (player1.isKneeling ? 0.16 : 0.35);
                 player1.facing = -1;
@@ -3268,7 +3367,7 @@
                 player1.facing = 1;
             }
             if (keys["KeyW"] && player1.isGrounded) {
-                player1.isKneeling = false;
+                player1.setKneelingState(false);
                 player1.vy = -player1.jumpPower;
                 playJumpSound();
             }
@@ -3276,9 +3375,9 @@
 
         if (gameState === "fight" && player2 && !player2.isBot) {
             if (player2.hp <= 0) {
-                player2.isKneeling = false;
+                player2.setKneelingState(false);
             } else {
-                player2.isKneeling = Boolean(keys["ArrowDown"] && player2.isGrounded);
+                player2.setKneelingState(Boolean(keys["ArrowDown"]));
                 if (keys["ArrowLeft"]) {
                     player2.vx += -player2.moveSpeed * (player2.isKneeling ? 0.16 : 0.35);
                     player2.facing = -1;
@@ -3288,7 +3387,7 @@
                     player2.facing = 1;
                 }
                 if (keys["ArrowUp"] && player2.isGrounded) {
-                    player2.isKneeling = false;
+                    player2.setKneelingState(false);
                     player2.vy = -player2.jumpPower;
                     playJumpSound();
                 }
@@ -3466,7 +3565,7 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#f8fafc";
         ctx.font = "11.5px Arial";
-        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ 1 gối: [S] / [↓] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, canvas.width / 2, footerTopY + 26);
+        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ/Lướt thấp: [S+Z] / [↓+Shift] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, canvas.width / 2, footerTopY + 26);
     }
 
     function drawFightUI() {
