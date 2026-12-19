@@ -982,12 +982,12 @@
         projectileType: "dragon_fire",
         rangedDamage: 14,
         rangedCooldown: 28,
-        skillName: "Hỏa Ngục Tam Đầu",
-        skillType: "dragon_special",
-        skillCooldownMax: 260,
-        skillDamage: 23,
+        skillName: "Thiên Thạch Hỏa Ngục",
+        skillType: "meteor_rain",
+        skillCooldownMax: 270,
+        skillDamage: 26,
         skillColor: "#ff9f1c",
-        desc: "3 Đầu • Cào rồng & Khạc lửa đặc biệt"
+        desc: "3 Đầu • Cào rồng & Thả Thiên Thạch Lửa"
     };
 
     const TITAN_INDEX = ROSTER.findIndex(c => c.id === "titan_brute");
@@ -1540,7 +1540,8 @@
     class Projectile {
         constructor({
                         x, y, direction, owner, type, damage, color,
-                        scale = 1, fast = false, isMonster = false, vy = 0, isSpecial = false, isWave = false
+                        scale = 1, fast = false, isMonster = false, vy = 0, vx = null,
+                        targetLandX = null, isSpecial = false, isWave = false
                     }) {
             this.x = x;
             this.y = y;
@@ -1552,11 +1553,19 @@
             this.scale = scale;
             this.isMonster = isMonster;
             this.vy = vy;
+            this.vx = vx;
+            this.targetLandX = targetLandX;
             this.isSpecial = isSpecial;
             this.isWave = isWave;
             this.hitIds = new Set();
 
-            if (isWave) {
+            if (type === "meteor") {
+                this.speed = 0;
+                this.width = 36;
+                this.height = 36;
+                if (this.vx === null) this.vx = direction * 2.8;
+                if (!this.vy) this.vy = 9.2;
+            } else if (isWave) {
                 this.speed = 11.5;
                 this.width = 22 * Math.max(1, scale);
                 this.height = 54 * Math.max(1, scale);
@@ -1576,7 +1585,81 @@
             this.active = true;
         }
 
+        detonateMeteor(impactX, impactY, targetList) {
+            if (!this.active) return;
+            this.active = false;
+            playTntExplosionSound();
+            triggerScreenShake(9, 12);
+            spawnHitSparks(impactX, impactY, "#ff5400", 24);
+            spawnHitSparks(impactX, impactY - 8, "#ffd166", 14);
+            slashes.push(new SlashEffect(impactX - 42, impactY - 8, 1, 84, "#ff9f1c", false, true));
+
+            const targets = Array.isArray(targetList) ? targetList : [targetList];
+            const blastRadius = 96;
+            for (let idx = targets.length - 1; idx >= 0; idx--) {
+                const target = targets[idx];
+                if (!target || target.hp <= 0 || this.hitIds.has(target)) continue;
+                const box = target.getHurtbox ? target.getHurtbox() : {
+                    x: target.x, y: target.y, width: target.width, height: target.height
+                };
+                const tCx = box.x + box.width / 2;
+                const tCy = box.y + box.height / 2;
+                if (Math.hypot(tCx - impactX, tCy - impactY) <= blastRadius) {
+                    this.hitIds.add(target);
+                    target.hp = Math.max(0, target.hp - this.damage);
+                    const pushDir = tCx >= impactX ? 1 : -1;
+                    target.vx = pushDir * 11.5;
+                    target.vy = -6.5;
+                    target.hitFlash = 8;
+                    playHitSound(true);
+                    spawnFloatingText(tCx, box.y - 14, `-${this.damage} THIÊN THẠCH!`, "#ff9f1c", 14);
+                    if (target instanceof ZombieEntity && target.hp <= 0) {
+                        awardZombieKill(target, this.owner || player1);
+                        targets.splice(idx, 1);
+                    }
+                }
+            }
+        }
+
         update(targetList) {
+            if (this.type === "meteor") {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy = Math.min(16, this.vy + 0.16);
+
+                if (Math.random() < 0.95) {
+                    particles.push(new Particle(
+                        this.x + this.width / 2 + (Math.random() - 0.5) * 14,
+                        this.y + this.height / 2,
+                        -this.vx * 0.4 + (Math.random() - 0.5) * 2.2,
+                        -2.2 - Math.random() * 2.5,
+                        Math.random() < 0.5 ? "#ff5400" : "#ffd166",
+                        4.8,
+                        15,
+                        -0.02
+                    ));
+                }
+
+                const targets = Array.isArray(targetList) ? targetList : [targetList];
+                for (let idx = targets.length - 1; idx >= 0; idx--) {
+                    const target = targets[idx];
+                    if (!target || target.hp <= 0) continue;
+                    const box = target.getHurtbox ? target.getHurtbox() : {
+                        x: target.x, y: target.y, width: target.width, height: target.height
+                    };
+                    if (this.x < box.x + box.width && this.x + this.width > box.x &&
+                        this.y < box.y + box.height && this.y + this.height > box.y) {
+                        this.detonateMeteor(this.x + this.width / 2, this.y + this.height / 2, targetList);
+                        return;
+                    }
+                }
+
+                if (this.y + this.height >= GROUND_Y) {
+                    this.detonateMeteor(this.x + this.width / 2, GROUND_Y - 4, targetList);
+                }
+                return;
+            }
+
             this.x += this.direction * this.speed;
             this.y += this.vy;
             if (Math.random() < (this.isSpecial || this.isWave ? 0.9 : 0.65)) {
@@ -1628,7 +1711,56 @@
         draw() {
             ctx.save();
             const s = Math.max(1, this.scale * 0.92);
-            if (this.isWave) {
+            if (this.type === "meteor") {
+                const cx = this.x + this.width / 2;
+                const cy = this.y + this.height / 2;
+
+                // Vòng cảnh báo dưới mặt đất
+                const warnX = this.targetLandX !== null ? this.targetLandX : cx;
+                const progress = Math.max(0.15, Math.min(1, (cy + 140) / (GROUND_Y + 140)));
+                ctx.strokeStyle = `rgba(255, 159, 28, ${(0.25 + progress * 0.55).toFixed(2)})`;
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.ellipse(warnX, GROUND_Y + 1, 36 * progress, 7 * progress, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Đuôi lửa thiên thạch
+                const tailX = cx - this.vx * 6.5;
+                const tailY = cy - this.vy * 6.5;
+                const tailGrad = ctx.createLinearGradient(cx, cy, tailX, tailY);
+                tailGrad.addColorStop(0, "rgba(255, 209, 102, 0.95)");
+                tailGrad.addColorStop(0.5, "rgba(255, 84, 0, 0.72)");
+                tailGrad.addColorStop(1, "rgba(255, 42, 85, 0)");
+                ctx.fillStyle = tailGrad;
+                ctx.beginPath();
+                ctx.moveTo(cx - 15, cy);
+                ctx.lineTo(tailX, tailY);
+                ctx.lineTo(cx + 15, cy);
+                ctx.closePath();
+                ctx.fill();
+
+                // Thiên thạch đá dung nham
+                ctx.shadowColor = "#ff5400";
+                ctx.shadowBlur = 24;
+                ctx.fillStyle = "#5c1a1b";
+                ctx.beginPath();
+                ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "#ff9f1c";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Lõi lửa sáng rực
+                ctx.fillStyle = "#ffd166";
+                ctx.beginPath();
+                ctx.arc(cx + 2, cy + 2, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(cx + 3, cy + 3, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (this.isWave) {
                 ctx.strokeStyle = this.color;
                 ctx.shadowColor = this.color;
                 ctx.shadowBlur = 22;
@@ -1847,7 +1979,7 @@
         useSpecialSkill(targetList = null) {
             if (this.skillCooldown > 0 || this.hp <= 0) return;
             if (this.isThreeHeadDragon) {
-                this.triggerDragonSpecialBreath();
+                this.triggerDragonMeteorRain(targetList);
                 this.skillCooldown = this.skillCooldownMax;
                 return;
             }
@@ -1992,28 +2124,51 @@
             }));
         }
 
-        triggerDragonSpecialBreath() {
-            if (!this.isThreeHeadDragon || this.specialCooldown > 0 || this.hp <= 0) return;
+        triggerDragonMeteorRain(targetList = null) {
+            if (!this.isThreeHeadDragon || this.hp <= 0) return;
             this.isAttacking = true;
-            this.attackFrame = 16;
+            this.attackFrame = 18;
             this.attackCooldown = 36;
-            this.specialCooldown = 260;
-            this.specialBreathTimer = 18;
+            this.specialCooldown = this.skillCooldownMax;
+            this.specialBreathTimer = 24;
             playDragonFireSound(true);
             triggerScreenShake(12, 16);
-            spawnFloatingText(this.x + this.width / 2, this.y - 16, "3 ĐẦU KHẠC LỬA ĐẶC BIỆT!", "#ffd166", 15);
-            const baseX = this.facing === 1 ? this.x + this.width + 20 : this.x - 32;
-            const baseY = this.y + 34;
-            const spreadVys = [-2.2, 0, 2.2];
-            const offsetsY = [-16, 0, 16];
-            for (let i = 0; i < 3; i++) {
+            spawnFloatingText(this.x + this.width / 2, this.y - 18, "RỒNG 3 ĐẦU: THIÊN THẠCH HỎA NGỤC!", "#ffd166", 15);
+
+            const targets = this.getActiveTargets(targetList);
+            const primaryTarget = targets.find(t => t && t.hp > 0);
+            const anchorX = primaryTarget
+                ? (primaryTarget.x + primaryTarget.width / 2)
+                : (this.x + this.width / 2 + this.facing * 260);
+
+            const meteorOffsets = [-125, -40, 45, 130];
+            const meteorDmg = Math.round(this.skillDamage * (this.isMonster ? 1.25 : 1.0));
+
+            meteorOffsets.forEach((offset, idx) => {
+                const targetLandX = Math.max(40, Math.min(canvas.width - 40, anchorX + offset));
+                const fallVx = this.facing * (2.2 + idx * 0.25);
+                const startY = -55 - idx * 75;
+                const estFrames = (GROUND_Y - startY) / 10.6;
+                const startX = targetLandX - fallVx * estFrames;
+
                 projectiles.push(new Projectile({
-                    x: baseX, y: baseY + offsetsY[i], direction: this.facing, owner: this, type: "dragon_fire",
-                    damage: Math.round(this.rangedDamage * 1.65), color: "#ff9f1c", scale: this.scale,
-                    isMonster: true, vy: spreadVys[i], isSpecial: true
+                    x: startX - 18,
+                    y: startY,
+                    direction: this.facing,
+                    owner: this,
+                    type: "meteor",
+                    damage: meteorDmg,
+                    color: "#ff9f1c",
+                    scale: this.scale,
+                    vx: fallVx,
+                    vy: 8.6 + idx * 0.45,
+                    targetLandX,
+                    isMonster: true,
+                    isSpecial: true
                 }));
-            }
-            spawnHitSparks(this.x + this.width / 2 + this.facing * 26, baseY, "#ff9f1c", 24);
+            });
+
+            spawnHitSparks(this.x + this.width / 2 + this.facing * 26, this.y + 34, "#ff9f1c", 26);
         }
 
         applySizeScale(newScale) {
@@ -2177,7 +2332,7 @@
             if (this.skillCooldown > 0 || !opponent || opponent.hp <= 0) return false;
 
             if (this.isThreeHeadDragon) {
-                return absDx >= 110 && absDx <= 490 && absDy < 85;
+                return absDx <= 620;
             }
 
             switch (this.skillType) {
@@ -2907,7 +3062,6 @@
         ctx.strokeStyle = color;
         ctx.lineWidth = (isMonster ? 5.2 : 4.2) * scale;
         if (isKneeling) {
-            // Chân sau quỳ gối chống đất
             const backKneeX = centerX - facing * 6 * scale;
             const backKneeY = bottomY - 2 * scale;
             ctx.beginPath();
@@ -2916,7 +3070,6 @@
             ctx.lineTo(centerX - facing * 14 * scale, bottomY);
             ctx.stroke();
 
-            // Chân trước gập gối đặt bàn chân xuống đất
             const frontKneeX = centerX + facing * 12 * scale;
             const frontKneeY = hipY + 8 * scale;
             ctx.beginPath();
@@ -3039,6 +3192,18 @@
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(cx, cy + 3, 6.5, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (kind === "meteor_rain") {
+            ctx.beginPath();
+            ctx.arc(cx + 3, cy + 3, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 8, cy - 8);
+            ctx.lineTo(cx + 1, cy + 1);
+            ctx.moveTo(cx - 3, cy - 9);
+            ctx.lineTo(cx + 4, cy - 2);
+            ctx.moveTo(cx - 9, cy - 3);
+            ctx.lineTo(cx - 2, cy + 4);
             ctx.stroke();
         } else if (kind === "triple_shot" || kind === "void_blast") {
             ctx.beginPath();
@@ -3186,7 +3351,7 @@
             drawCooldownSlot({
                 x: x1, y: baseY, w: slotW, h: slotH,
                 keyLabel: player.isThreeHeadDragon ? "AI" : "/",
-                title: "CHIÊU SẴN", kind: player.skillType,
+                title: player.isThreeHeadDragon ? "THIÊN THẠCH" : "CHIÊU SẴN", kind: player.skillType,
                 accentColor: player.skillColor, remainingFrames: player.skillCooldown,
                 maxFrames: player.skillCooldownMax, activeState: false
             });
@@ -3559,7 +3724,7 @@
             ctx.fillText("Zombie: Bấm Space chốt để đại chiến thây ma & Boss", canvas.width - 36, footerTopY);
         } else {
             ctx.fillStyle = "#ff6b6b";
-            ctx.fillText("BOT: Rồng 3 Đầu Hỏa Ngục (HP: 260 • Khạc Lửa Đặc Biệt)", canvas.width - 36, footerTopY);
+            ctx.fillText("BOT: Rồng 3 Đầu Hỏa Ngục (HP: 260 • Thả Thiên Thạch Lửa)", canvas.width - 36, footerTopY);
         }
 
         ctx.textAlign = "center";
