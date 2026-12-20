@@ -64,7 +64,7 @@
         <span class="p1-text">P1:</span>
         Di chuyển: <b>A/D/W</b> | Quỳ/Lướt thấp: <b>S + Z</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b>
         | Quái:
-        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b>
+        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Tạm dừng: <b>Esc</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
@@ -106,6 +106,7 @@
         if (!AudioContextClass) return null;
         if (!audioCtx) {
             audioCtx = new AudioContextClass();
+            bgmBusGain = null;
         }
         if (audioCtx.state === "suspended") {
             audioCtx.resume().catch(() => {
@@ -138,10 +139,8 @@
         soundMuted = !soundMuted;
         if (soundMuted) {
             stopBGM();
-        } else {
-            if (gameState === "fight" || gameState === "zombie") {
-                startBGM();
-            }
+        } else if (!isPaused && (gameState === "fight" || gameState === "zombie")) {
+            startBGM();
         }
         spawnFloatingText(
             canvas.width / 2,
@@ -156,7 +155,7 @@
     const BGM_MELODY_LINE = [523.25, 0, 659.25, 587.33, 783.99, 0, 659.25, 523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 0];
 
     function playBGMTick() {
-        if (soundMuted) return;
+        if (soundMuted || isPaused) return;
         const ctxInstance = ensureAudioContext();
         if (!ctxInstance) return;
 
@@ -506,6 +505,7 @@
     let screenShakeTime = 0;
     let screenShakeIntensity = 0;
     let drawGraceFrames = 0;
+    let isPaused = false;
 
     function triggerScreenShake(intensity = 8, duration = 12) {
         screenShakeIntensity = Math.max(screenShakeIntensity, intensity);
@@ -574,420 +574,125 @@
 
     const ROSTER = [
         {
-            id: "blue_swordsman",
-            name: "Lam Kiếm Sĩ",
-            color: "#00d2ff",
-            accent: "#72efdd",
-            scale: 1.0,
-            maxHp: 100,
-            moveSpeed: 5,
-            jumpPower: 13,
-            meleeWeapon: "sword",
-            meleeDamage: 15,
-            meleeReach: 65,
-            meleeCooldown: 26,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 10,
-            rangedCooldown: 22,
-            skillName: "Kiếm Khí Xung Kích",
-            skillType: "wave_slash",
-            skillCooldownMax: 270,
-            skillDamage: 24,
-            skillColor: "#00d2ff",
-            desc: "Cân bằng • Chiêu: Kiếm Khí (4.5s)"
+            id: "blue_swordsman", name: "Lam Kiếm Sĩ", color: "#00d2ff", accent: "#72efdd", scale: 1.0,
+            maxHp: 100, moveSpeed: 5, jumpPower: 13, meleeWeapon: "sword", meleeDamage: 15, meleeReach: 65,
+            meleeCooldown: 26, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 10, rangedCooldown: 22,
+            skillName: "Kiếm Khí Xung Kích", skillType: "wave_slash", skillCooldownMax: 270, skillDamage: 24,
+            skillColor: "#00d2ff", desc: "Cân bằng • Chiêu: Kiếm Khí (4.5s)"
         },
         {
-            id: "red_spearman",
-            name: "Hỏa Thương Thủ",
-            color: "#ff595e",
-            accent: "#ffca3a",
-            scale: 1.0,
-            maxHp: 105,
-            moveSpeed: 5,
-            jumpPower: 13,
-            meleeWeapon: "spear",
-            meleeDamage: 13,
-            meleeReach: 88,
-            meleeCooldown: 26,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 12,
-            rangedCooldown: 24,
-            skillName: "Hỏa Thương Xuyên Phá",
-            skillType: "dash_thrust",
-            skillCooldownMax: 280,
-            skillDamage: 25,
-            skillColor: "#ff595e",
-            desc: "Thương dài • Chiêu: Hỏa Thương (4.7s)"
+            id: "red_spearman", name: "Hỏa Thương Thủ", color: "#ff595e", accent: "#ffca3a", scale: 1.0,
+            maxHp: 105, moveSpeed: 5, jumpPower: 13, meleeWeapon: "spear", meleeDamage: 13, meleeReach: 88,
+            meleeCooldown: 26, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 12, rangedCooldown: 24,
+            skillName: "Hỏa Thương Xuyên Phá", skillType: "dash_thrust", skillCooldownMax: 280, skillDamage: 25,
+            skillColor: "#ff595e", desc: "Thương dài • Chiêu: Hỏa Thương (4.7s)"
         },
         {
-            id: "green_assassin",
-            name: "Lục Ảnh Khách",
-            color: "#2ec4b6",
-            accent: "#80ed99",
-            scale: 0.95,
-            maxHp: 90,
-            moveSpeed: 6.4,
-            jumpPower: 14.5,
-            meleeWeapon: "sword",
-            meleeDamage: 12,
-            meleeReach: 60,
-            meleeCooldown: 22,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 8,
-            rangedCooldown: 14,
-            skillName: "Ám Ảnh Đột Kích",
-            skillType: "blink_strike",
-            skillCooldownMax: 240,
-            skillDamage: 22,
-            skillColor: "#2ec4b6",
-            desc: "Siêu nhanh • Chiêu: Ám Ảnh (4.0s)"
+            id: "green_assassin", name: "Lục Ảnh Khách", color: "#2ec4b6", accent: "#80ed99", scale: 0.95,
+            maxHp: 90, moveSpeed: 6.4, jumpPower: 14.5, meleeWeapon: "sword", meleeDamage: 12, meleeReach: 60,
+            meleeCooldown: 22, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 8, rangedCooldown: 14,
+            skillName: "Ám Ảnh Đột Kích", skillType: "blink_strike", skillCooldownMax: 240, skillDamage: 22,
+            skillColor: "#2ec4b6", desc: "Siêu nhanh • Chiêu: Ám Ảnh (4.0s)"
         },
         {
-            id: "gold_knight",
-            name: "Kim Giáp Chiến Binh",
-            color: "#ffd166",
-            accent: "#fff3b0",
-            scale: 1.08,
-            maxHp: 125,
-            moveSpeed: 4.3,
-            jumpPower: 12,
-            meleeWeapon: "spear",
-            meleeDamage: 18,
-            meleeReach: 82,
-            meleeCooldown: 30,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 15,
-            rangedCooldown: 28,
-            skillName: "Kim Giáp Chấn Địa",
-            skillType: "shockwave",
-            skillCooldownMax: 330,
-            skillDamage: 28,
-            skillColor: "#ffd166",
-            desc: "Máu trâu • Chiêu: Chấn Địa (5.5s)"
+            id: "gold_knight", name: "Kim Giáp Chiến Binh", color: "#ffd166", accent: "#fff3b0", scale: 1.08,
+            maxHp: 125, moveSpeed: 4.3, jumpPower: 12, meleeWeapon: "spear", meleeDamage: 18, meleeReach: 82,
+            meleeCooldown: 30, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 15, rangedCooldown: 28,
+            skillName: "Kim Giáp Chấn Địa", skillType: "shockwave", skillCooldownMax: 330, skillDamage: 28,
+            skillColor: "#ffd166", desc: "Máu trâu • Chiêu: Chấn Địa (5.5s)"
         },
         {
-            id: "titan_brute",
-            name: "Cự Nhân Thạch Lực",
-            color: "#f77f00",
-            accent: "#fcbf49",
-            scale: 1.38,
-            maxHp: 185,
-            moveSpeed: 2.7,
-            jumpPower: 11.2,
-            meleeWeapon: "spear",
-            meleeDamage: 26,
-            meleeReach: 105,
-            meleeCooldown: 38,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 20,
-            rangedCooldown: 36,
-            skillName: "Thạch Lực Địa Chấn",
-            skillType: "shockwave",
-            skillCooldownMax: 360,
-            skillDamage: 36,
-            skillColor: "#f77f00",
-            desc: "Cự nhân • Chiêu: Địa Chấn Cực Mạnh (6.0s)"
+            id: "titan_brute", name: "Cự Nhân Thạch Lực", color: "#f77f00", accent: "#fcbf49", scale: 1.38,
+            maxHp: 185, moveSpeed: 2.7, jumpPower: 11.2, meleeWeapon: "spear", meleeDamage: 26, meleeReach: 105,
+            meleeCooldown: 38, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 20, rangedCooldown: 36,
+            skillName: "Thạch Lực Địa Chấn", skillType: "shockwave", skillCooldownMax: 360, skillDamage: 36,
+            skillColor: "#f77f00", desc: "Cự nhân • Chiêu: Địa Chấn Cực Mạnh (6.0s)"
         },
         {
-            id: "shadow_reaper",
-            name: "Tử Thần Bóng Đêm",
-            color: "#b5179e",
-            accent: "#f72585",
-            scale: 1.0,
-            maxHp: 95,
-            moveSpeed: 6.1,
-            jumpPower: 14.0,
-            meleeWeapon: "sword",
-            meleeDamage: 19,
-            meleeReach: 68,
-            meleeCooldown: 21,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 12,
-            rangedCooldown: 16,
-            skillName: "Hồn Trảm Bóng Đêm",
-            skillType: "wave_slash",
-            skillCooldownMax: 270,
-            skillDamage: 27,
-            skillColor: "#f72585",
-            desc: "Sát thủ • Chiêu: Hồn Trảm (4.5s)"
+            id: "shadow_reaper", name: "Tử Thần Bóng Đêm", color: "#b5179e", accent: "#f72585", scale: 1.0,
+            maxHp: 95, moveSpeed: 6.1, jumpPower: 14.0, meleeWeapon: "sword", meleeDamage: 19, meleeReach: 68,
+            meleeCooldown: 21, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 12, rangedCooldown: 16,
+            skillName: "Hồn Trảm Bóng Đêm", skillType: "wave_slash", skillCooldownMax: 270, skillDamage: 27,
+            skillColor: "#f72585", desc: "Sát thủ • Chiêu: Hồn Trảm (4.5s)"
         },
         {
-            id: "storm_mage",
-            name: "Lôi Điện Pháp Sư",
-            color: "#4cc9f0",
-            accent: "#e0fbfc",
-            scale: 0.98,
-            maxHp: 92,
-            moveSpeed: 5.2,
-            jumpPower: 13.5,
-            meleeWeapon: "sword",
-            meleeDamage: 13,
-            meleeReach: 62,
-            meleeCooldown: 25,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 16,
-            rangedCooldown: 18,
-            skillName: "Tam Lôi Tiễn Kích",
-            skillType: "triple_shot",
-            skillCooldownMax: 270,
-            skillDamage: 17,
-            skillColor: "#4cc9f0",
-            desc: "Tầm xa • Chiêu: Tam Lôi (4.5s)"
+            id: "storm_mage", name: "Lôi Điện Pháp Sư", color: "#4cc9f0", accent: "#e0fbfc", scale: 0.98,
+            maxHp: 92, moveSpeed: 5.2, jumpPower: 13.5, meleeWeapon: "sword", meleeDamage: 13, meleeReach: 62,
+            meleeCooldown: 25, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 16, rangedCooldown: 18,
+            skillName: "Tam Lôi Tiễn Kích", skillType: "triple_shot", skillCooldownMax: 270, skillDamage: 17,
+            skillColor: "#4cc9f0", desc: "Tầm xa • Chiêu: Tam Lôi (4.5s)"
         },
         {
-            id: "pirate_raider",
-            name: "Hải Tặc Tốc Độ",
-            color: "#ff9f1c",
-            accent: "#ffbf69",
-            scale: 1.0,
-            maxHp: 102,
-            moveSpeed: 5.8,
-            jumpPower: 14.2,
-            meleeWeapon: "sword",
-            meleeDamage: 16,
-            meleeReach: 66,
-            meleeCooldown: 23,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 11,
-            rangedCooldown: 19,
-            skillName: "Hải Tặc Tốc Trảm",
-            skillType: "dash_thrust",
-            skillCooldownMax: 270,
-            skillDamage: 24,
-            skillColor: "#ff9f1c",
-            desc: "Cơ động • Chiêu: Tốc Trảm (4.5s)"
+            id: "pirate_raider", name: "Hải Tặc Tốc Độ", color: "#ff9f1c", accent: "#ffbf69", scale: 1.0,
+            maxHp: 102, moveSpeed: 5.8, jumpPower: 14.2, meleeWeapon: "sword", meleeDamage: 16, meleeReach: 66,
+            meleeCooldown: 23, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 11, rangedCooldown: 19,
+            skillName: "Hải Tặc Tốc Trảm", skillType: "dash_thrust", skillCooldownMax: 270, skillDamage: 24,
+            skillColor: "#ff9f1c", desc: "Cơ động • Chiêu: Tốc Trảm (4.5s)"
         },
         {
-            id: "frost_blade",
-            name: "Bạch Long Kiếm Khách",
-            color: "#90e0ef",
-            accent: "#caf0f8",
-            scale: 1.03,
-            maxHp: 112,
-            moveSpeed: 5.1,
-            jumpPower: 13.2,
-            meleeWeapon: "sword",
-            meleeDamage: 17,
-            meleeReach: 70,
-            meleeCooldown: 24,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 13,
-            rangedCooldown: 22,
-            skillName: "Bạch Long Hàn Trảm",
-            skillType: "wave_slash",
-            skillCooldownMax: 285,
-            skillDamage: 26,
-            skillColor: "#90e0ef",
-            desc: "Kiếm khí • Chiêu: Hàn Trảm (4.8s)"
+            id: "frost_blade", name: "Bạch Long Kiếm Khách", color: "#90e0ef", accent: "#caf0f8", scale: 1.03,
+            maxHp: 112, moveSpeed: 5.1, jumpPower: 13.2, meleeWeapon: "sword", meleeDamage: 17, meleeReach: 70,
+            meleeCooldown: 24, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 13, rangedCooldown: 22,
+            skillName: "Bạch Long Hàn Trảm", skillType: "wave_slash", skillCooldownMax: 285, skillDamage: 26,
+            skillColor: "#90e0ef", desc: "Kiếm khí • Chiêu: Hàn Trảm (4.8s)"
         },
         {
-            id: "iron_paladin",
-            name: "Thép Đen Kỵ Sĩ",
-            color: "#94a3b8",
-            accent: "#f8fafc",
-            scale: 1.15,
-            maxHp: 145,
-            moveSpeed: 3.8,
-            jumpPower: 11.8,
-            meleeWeapon: "spear",
-            meleeDamage: 22,
-            meleeReach: 92,
-            meleeCooldown: 32,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 14,
-            rangedCooldown: 26,
-            skillName: "Thiết Giáp Phá Giáp",
-            skillType: "shockwave",
-            skillCooldownMax: 330,
-            skillDamage: 30,
-            skillColor: "#e2e8f0",
-            desc: "Áo giáp • Chiêu: Phá Giáp (5.5s)"
+            id: "iron_paladin", name: "Thép Đen Kỵ Sĩ", color: "#94a3b8", accent: "#f8fafc", scale: 1.15,
+            maxHp: 145, moveSpeed: 3.8, jumpPower: 11.8, meleeWeapon: "spear", meleeDamage: 22, meleeReach: 92,
+            meleeCooldown: 32, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 14, rangedCooldown: 26,
+            skillName: "Thiết Giáp Phá Giáp", skillType: "shockwave", skillCooldownMax: 330, skillDamage: 30,
+            skillColor: "#e2e8f0", desc: "Áo giáp • Chiêu: Phá Giáp (5.5s)"
         },
         {
-            id: "shadow_ninja",
-            name: "Hắc Ảnh Nhẫn Giả",
-            color: "#9b5de5",
-            accent: "#f15bb5",
-            scale: 0.94,
-            maxHp: 88,
-            moveSpeed: 6.6,
-            jumpPower: 14.5,
-            meleeWeapon: "sword",
-            meleeDamage: 16,
-            meleeReach: 64,
-            meleeCooldown: 21,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 14,
-            rangedCooldown: 17,
-            skillName: "Ảnh Tập Kích",
-            skillType: "blink_strike",
-            skillCooldownMax: 250,
-            skillDamage: 25,
-            skillColor: "#f15bb5",
-            desc: "Chiêu: Ảnh Tập Kích (4.2s) • Khăn ninja",
-            hasSpecialLook: true
+            id: "shadow_ninja", name: "Hắc Ảnh Nhẫn Giả", color: "#9b5de5", accent: "#f15bb5", scale: 0.94,
+            maxHp: 88, moveSpeed: 6.6, jumpPower: 14.5, meleeWeapon: "sword", meleeDamage: 16, meleeReach: 64,
+            meleeCooldown: 21, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 14, rangedCooldown: 17,
+            skillName: "Ảnh Tập Kích", skillType: "blink_strike", skillCooldownMax: 250, skillDamage: 25,
+            skillColor: "#f15bb5", desc: "Chiêu: Ảnh Tập Kích (4.2s) • Khăn ninja", hasSpecialLook: true
         },
         {
-            id: "flame_gunner",
-            name: "Xích Liệt Pháo Thủ",
-            color: "#ff5400",
-            accent: "#ffbd00",
-            scale: 1.0,
-            maxHp: 96,
-            moveSpeed: 5.3,
-            jumpPower: 13.2,
-            meleeWeapon: "sword",
-            meleeDamage: 14,
-            meleeReach: 62,
-            meleeCooldown: 25,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 16,
-            rangedCooldown: 22,
-            skillName: "Loạt Đạn Hỏa Pháo",
-            skillType: "triple_shot",
-            skillCooldownMax: 280,
-            skillDamage: 19,
-            skillColor: "#ffbd00",
-            desc: "Chiêu: Loạt Đạn Hỏa Pháo (4.7s) • Nòng pháo",
-            hasSpecialLook: true
+            id: "flame_gunner", name: "Xích Liệt Pháo Thủ", color: "#ff5400", accent: "#ffbd00", scale: 1.0,
+            maxHp: 96, moveSpeed: 5.3, jumpPower: 13.2, meleeWeapon: "sword", meleeDamage: 14, meleeReach: 62,
+            meleeCooldown: 25, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 16, rangedCooldown: 22,
+            skillName: "Loạt Đạn Hỏa Pháo", skillType: "triple_shot", skillCooldownMax: 280, skillDamage: 19,
+            skillColor: "#ffbd00", desc: "Chiêu: Loạt Đạn Hỏa Pháo (4.7s) • Nòng pháo", hasSpecialLook: true
         },
         {
-            id: "jade_lancer",
-            name: "Ngọc Long Giáo Thánh",
-            color: "#06d6a0",
-            accent: "#b8f2e6",
-            scale: 1.06,
-            maxHp: 118,
-            moveSpeed: 4.8,
-            jumpPower: 12.8,
-            meleeWeapon: "spear",
-            meleeDamage: 20,
-            meleeReach: 96,
-            meleeCooldown: 28,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 14,
-            rangedCooldown: 23,
-            skillName: "Ngọc Long Đâm Xuyên",
-            skillType: "dash_thrust",
-            skillCooldownMax: 285,
-            skillDamage: 28,
-            skillColor: "#06d6a0",
-            desc: "Chiêu: Ngọc Long Đâm Xuyên (4.8s) • Halo",
-            hasSpecialLook: true
+            id: "jade_lancer", name: "Ngọc Long Giáo Thánh", color: "#06d6a0", accent: "#b8f2e6", scale: 1.06,
+            maxHp: 118, moveSpeed: 4.8, jumpPower: 12.8, meleeWeapon: "spear", meleeDamage: 20, meleeReach: 96,
+            meleeCooldown: 28, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 14, rangedCooldown: 23,
+            skillName: "Ngọc Long Đâm Xuyên", skillType: "dash_thrust", skillCooldownMax: 285, skillDamage: 28,
+            skillColor: "#06d6a0", desc: "Chiêu: Ngọc Long Đâm Xuyên (4.8s) • Halo", hasSpecialLook: true
         },
         {
-            id: "storm_berserker",
-            name: "Bạo Phong Cuồng Chiến",
-            color: "#ef476f",
-            accent: "#ffd166",
-            scale: 1.12,
-            maxHp: 132,
-            moveSpeed: 5.5,
-            jumpPower: 13.6,
-            meleeWeapon: "sword",
-            meleeDamage: 23,
-            meleeReach: 72,
-            meleeCooldown: 24,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 11,
-            rangedCooldown: 21,
-            skillName: "Bão Sấm Cuồng Nộ",
-            skillType: "berserk_slam",
-            skillCooldownMax: 320,
-            skillDamage: 31,
-            skillColor: "#ef476f",
-            desc: "Chiêu: Bão Sấm + Hồi Máu (5.3s) • Sừng chiến",
-            hasSpecialLook: true
+            id: "storm_berserker", name: "Bạo Phong Cuồng Chiến", color: "#ef476f", accent: "#ffd166", scale: 1.12,
+            maxHp: 132, moveSpeed: 5.5, jumpPower: 13.6, meleeWeapon: "sword", meleeDamage: 23, meleeReach: 72,
+            meleeCooldown: 24, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 11, rangedCooldown: 21,
+            skillName: "Bão Sấm Cuồng Nộ", skillType: "berserk_slam", skillCooldownMax: 320, skillDamage: 31,
+            skillColor: "#ef476f", desc: "Chiêu: Bão Sấm + Hồi Máu (5.3s) • Sừng chiến", hasSpecialLook: true
         },
         {
-            id: "frost_archer",
-            name: "Tuyết Hồ Cung Thủ",
-            color: "#48cae4",
-            accent: "#caf0f8",
-            scale: 0.96,
-            maxHp: 94,
-            moveSpeed: 5.9,
-            jumpPower: 14.0,
-            meleeWeapon: "sword",
-            meleeDamage: 12,
-            meleeReach: 60,
-            meleeCooldown: 23,
-            rangedWeapon: "bow",
-            projectileType: "arrow",
-            rangedDamage: 15,
-            rangedCooldown: 16,
-            skillName: "Mưa Băng Tiễn",
-            skillType: "triple_shot",
-            skillCooldownMax: 255,
-            skillDamage: 18,
-            skillColor: "#48cae4",
-            desc: "Chiêu: Mưa Băng Tiễn (4.3s) • Mũ trùm",
-            hasSpecialLook: true
+            id: "frost_archer", name: "Tuyết Hồ Cung Thủ", color: "#48cae4", accent: "#caf0f8", scale: 0.96,
+            maxHp: 94, moveSpeed: 5.9, jumpPower: 14.0, meleeWeapon: "sword", meleeDamage: 12, meleeReach: 60,
+            meleeCooldown: 23, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 15, rangedCooldown: 16,
+            skillName: "Mưa Băng Tiễn", skillType: "triple_shot", skillCooldownMax: 255, skillDamage: 18,
+            skillColor: "#48cae4", desc: "Chiêu: Mưa Băng Tiễn (4.3s) • Mũ trùm", hasSpecialLook: true
         },
         {
-            id: "void_overlord",
-            name: "Ma Tôn Hủy Diệt",
-            color: "#7209b7",
-            accent: "#4cc9f0",
-            scale: 1.28,
-            maxHp: 165,
-            moveSpeed: 3.4,
-            jumpPower: 11.5,
-            meleeWeapon: "spear",
-            meleeDamage: 25,
-            meleeReach: 100,
-            meleeCooldown: 34,
-            rangedWeapon: "gun",
-            projectileType: "bullet",
-            rangedDamage: 18,
-            rangedCooldown: 24,
-            skillName: "Hư Không Phá Thiên",
-            skillType: "void_blast",
-            skillCooldownMax: 360,
-            skillDamage: 38,
-            skillColor: "#c77dff",
-            desc: "Chiêu: Hư Không Phá Thiên (6.0s) • Mũ sừng",
-            hasSpecialLook: true
+            id: "void_overlord", name: "Ma Tôn Hủy Diệt", color: "#7209b7", accent: "#4cc9f0", scale: 1.28,
+            maxHp: 165, moveSpeed: 3.4, jumpPower: 11.5, meleeWeapon: "spear", meleeDamage: 25, meleeReach: 100,
+            meleeCooldown: 34, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 18, rangedCooldown: 24,
+            skillName: "Hư Không Phá Thiên", skillType: "void_blast", skillCooldownMax: 360, skillDamage: 38,
+            skillColor: "#c77dff", desc: "Chiêu: Hư Không Phá Thiên (6.0s) • Mũ sừng", hasSpecialLook: true
         }
     ];
 
     const THREE_HEAD_DRAGON_PROFILE = {
-        id: "three_head_dragon",
-        name: "Rồng 3 Đầu Hỏa Ngục",
-        color: "#ff4d6d",
-        accent: "#ffd166",
-        scale: 1.48,
-        maxHp: 260,
-        moveSpeed: 3.1,
-        jumpPower: 12.2,
-        meleeWeapon: "spear",
-        meleeDamage: 22,
-        meleeReach: 112,
-        meleeCooldown: 32,
-        rangedWeapon: "bow",
-        projectileType: "dragon_fire",
-        rangedDamage: 14,
-        rangedCooldown: 28,
-        skillName: "Thiên Thạch Hỏa Ngục",
-        skillType: "meteor_rain",
-        skillCooldownMax: 270,
-        skillDamage: 26,
-        skillColor: "#ff9f1c",
-        desc: "3 Đầu • Cào rồng & Thả Thiên Thạch Lửa"
+        id: "three_head_dragon", name: "Rồng 3 Đầu Hỏa Ngục", color: "#ff4d6d", accent: "#ffd166", scale: 1.48,
+        maxHp: 260, moveSpeed: 3.1, jumpPower: 12.2, meleeWeapon: "spear", meleeDamage: 22, meleeReach: 112,
+        meleeCooldown: 32, rangedWeapon: "bow", projectileType: "dragon_fire", rangedDamage: 14, rangedCooldown: 28,
+        skillName: "Thiên Thạch Hỏa Ngục", skillType: "meteor_rain", skillCooldownMax: 270, skillDamage: 26,
+        skillColor: "#ff9f1c", desc: "3 Đầu • Cào rồng & Thả Thiên Thạch Lửa"
     };
 
     const TITAN_INDEX = ROSTER.findIndex(c => c.id === "titan_brute");
@@ -1180,6 +885,7 @@
                     playTntExplosionSound();
                     for (let i = zombies.length - 1; i >= 0; i--) {
                         const z = zombies[i];
+                        if (z.emerging) continue;
                         if (Math.hypot(z.x - player.x, z.y - player.y) < 220) {
                             z.hp -= 65;
                             z.vx = (z.x >= player.x ? 1 : -1) * 12;
@@ -1281,10 +987,17 @@
             this.hp = this.maxHp;
             this.width = 30 * this.scale;
             this.height = 80 * this.scale;
-            this.y = GROUND_Y - this.height;
+
+            // Trạng thái chui từ dưới đất lên
+            this.emerging = true;
+            this.emergeMax = type === "boss" ? 54 : 36;
+            this.emergeTimer = this.emergeMax;
+            this.startY = GROUND_Y + 12;
+            this.y = this.startY;
+
             this.vx = 0;
             this.vy = 0;
-            this.isGrounded = true;
+            this.isGrounded = false;
             this.walkCycle = 0;
             this.hitFlash = 0;
             this.attackCooldown = 0;
@@ -1292,6 +1005,36 @@
 
         update(target) {
             if (!target || target.hp <= 0) return;
+
+            if (this.emerging) {
+                this.emergeTimer--;
+                const progress = 1 - Math.max(0, this.emergeTimer / this.emergeMax);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                this.y = this.startY + (GROUND_Y - this.height - this.startY) * eased;
+
+                if (this.emergeTimer % 3 === 0) {
+                    spawnKneelDust(this.x + this.width / 2, GROUND_Y, this.facing, this.scale * 1.1, "#6b4f3b");
+                    particles.push(new Particle(
+                        this.x + this.width / 2 + (Math.random() - 0.5) * 26 * this.scale,
+                        GROUND_Y - 2,
+                        (Math.random() - 0.5) * 3.2,
+                        -2.2 - Math.random() * 2.8,
+                        "#5c4033",
+                        3 + Math.random() * 2.5,
+                        18,
+                        0.25
+                    ));
+                }
+
+                if (this.emergeTimer <= 0) {
+                    this.emerging = false;
+                    this.y = GROUND_Y - this.height;
+                    this.isGrounded = true;
+                    spawnHitSparks(this.x + this.width / 2, GROUND_Y - 6, this.accent, 10);
+                }
+                return;
+            }
+
             if (this.hitFlash > 0) this.hitFlash--;
             if (this.attackCooldown > 0) this.attackCooldown--;
             const dx = target.x - this.x;
@@ -1333,14 +1076,29 @@
         }
 
         draw() {
+            ctx.save();
+            if (this.emerging) {
+                ctx.beginPath();
+                ctx.rect(-80, -80, canvas.width + 160, GROUND_Y + 80);
+                ctx.clip();
+
+                ctx.strokeStyle = "rgba(20, 12, 8, 0.85)";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.ellipse(this.x + this.width / 2, GROUND_Y + 1, 22 * this.scale, 5.5, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
             drawStickmanFigure({
                 centerX: this.x + this.width / 2, topY: this.y,
                 color: this.hitFlash > 0 ? "#ffffff" : this.color,
                 accent: this.accent, facing: this.facing, scale: this.scale,
                 walkCycle: this.walkCycle, isRanged: false, isAttacking: false,
-                meleeWeapon: "sword", isMonster: this.type === "boss", showShadow: true
+                meleeWeapon: "sword", isMonster: this.type === "boss", showShadow: !this.emerging
             });
-            if (this.hp < this.maxHp && this.type !== "boss") {
+            ctx.restore();
+
+            if (!this.emerging && this.hp < this.maxHp && this.type !== "boss") {
                 ctx.fillStyle = "rgba(0,0,0,0.65)";
                 ctx.fillRect(this.x, this.y - 12, this.width, 5);
                 ctx.fillStyle = "#ff595e";
@@ -1350,22 +1108,32 @@
     }
 
     function spawnZombieWaveLogic() {
+        const p1Center = player1 ? (player1.x + player1.width / 2) : canvas.width / 2;
+        const pickGroundSpawnX = () => {
+            let spawnX = 90 + Math.random() * (canvas.width - 180);
+            if (Math.abs(spawnX - p1Center) < 110) {
+                spawnX = p1Center < canvas.width / 2
+                    ? Math.min(canvas.width - 90, p1Center + 160)
+                    : Math.max(90, p1Center - 160);
+            }
+            return spawnX;
+        };
+
         if (zombieWave % 5 === 0 && lastBossWave !== zombieWave) {
-            zombies.push(new ZombieEntity(canvas.width + 20, "boss"));
+            zombies.push(new ZombieEntity(pickGroundSpawnX(), "boss"));
             playDragonFireSound(true);
-            spawnFloatingText(canvas.width / 2, 130, `BOSS ZOMBIE ĐỢT ${zombieWave} XUẤT HIỆN!`, "#ff4d6d", 18);
-            triggerScreenShake(9, 12);
+            spawnFloatingText(canvas.width / 2, 130, `BOSS ZOMBIE ĐỢT ${zombieWave} TRỒI LÊN!`, "#ff4d6d", 18);
+            triggerScreenShake(9, 14);
             lastBossWave = zombieWave;
         }
         const maxActiveZombies = Math.min(12, 4 + zombieWave);
         if (zombieSpawnTimer <= 0 && zombies.length < maxActiveZombies) {
             zombieSpawnTimer = Math.max(45, 140 - zombieWave * 10);
-            const spawnX = Math.random() < 0.5 ? -40 : canvas.width + 10;
             const rand = Math.random();
             let zType = "normal";
             if (rand < 0.25) zType = "fast";
             else if (rand > 0.8) zType = "tank";
-            zombies.push(new ZombieEntity(spawnX, zType));
+            zombies.push(new ZombieEntity(pickGroundSpawnX(), zType));
         } else {
             zombieSpawnTimer--;
         }
@@ -1598,7 +1366,7 @@
             const blastRadius = 96;
             for (let idx = targets.length - 1; idx >= 0; idx--) {
                 const target = targets[idx];
-                if (!target || target.hp <= 0 || this.hitIds.has(target)) continue;
+                if (!target || target.hp <= 0 || target.emerging || this.hitIds.has(target)) continue;
                 const box = target.getHurtbox ? target.getHurtbox() : {
                     x: target.x, y: target.y, width: target.width, height: target.height
                 };
@@ -1643,7 +1411,7 @@
                 const targets = Array.isArray(targetList) ? targetList : [targetList];
                 for (let idx = targets.length - 1; idx >= 0; idx--) {
                     const target = targets[idx];
-                    if (!target || target.hp <= 0) continue;
+                    if (!target || target.hp <= 0 || target.emerging) continue;
                     const box = target.getHurtbox ? target.getHurtbox() : {
                         x: target.x, y: target.y, width: target.width, height: target.height
                     };
@@ -1674,7 +1442,7 @@
             const targets = Array.isArray(targetList) ? targetList : [targetList];
             for (let idx = targets.length - 1; idx >= 0; idx--) {
                 const target = targets[idx];
-                if (!target || target.hp <= 0 || this.hitIds.has(target)) continue;
+                if (!target || target.hp <= 0 || target.emerging || this.hitIds.has(target)) continue;
                 const box = target.getHurtbox ? target.getHurtbox() : {
                     x: target.x, y: target.y, width: target.width, height: target.height
                 };
@@ -1715,7 +1483,6 @@
                 const cx = this.x + this.width / 2;
                 const cy = this.y + this.height / 2;
 
-                // Vòng cảnh báo dưới mặt đất
                 const warnX = this.targetLandX !== null ? this.targetLandX : cx;
                 const progress = Math.max(0.15, Math.min(1, (cy + 140) / (GROUND_Y + 140)));
                 ctx.strokeStyle = `rgba(255, 159, 28, ${(0.25 + progress * 0.55).toFixed(2)})`;
@@ -1724,7 +1491,6 @@
                 ctx.ellipse(warnX, GROUND_Y + 1, 36 * progress, 7 * progress, 0, 0, Math.PI * 2);
                 ctx.stroke();
 
-                // Đuôi lửa thiên thạch
                 const tailX = cx - this.vx * 6.5;
                 const tailY = cy - this.vy * 6.5;
                 const tailGrad = ctx.createLinearGradient(cx, cy, tailX, tailY);
@@ -1739,7 +1505,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Thiên thạch đá dung nham
                 ctx.shadowColor = "#ff5400";
                 ctx.shadowBlur = 24;
                 ctx.fillStyle = "#5c1a1b";
@@ -1751,7 +1516,6 @@
                 ctx.lineWidth = 3;
                 ctx.stroke();
 
-                // Lõi lửa sáng rực
                 ctx.fillStyle = "#ffd166";
                 ctx.beginPath();
                 ctx.arc(cx + 2, cy + 2, 9.5, 0, Math.PI * 2);
@@ -1921,7 +1685,7 @@
             if (!this.isKneeling || this.isThreeHeadDragon) {
                 return {x: this.x, y: this.y, width: this.width, height: this.height};
             }
-            const kneelOffset = 22 * this.scale;
+            const kneelOffset = 18 * this.scale;
             return {
                 x: this.x,
                 y: this.y + kneelOffset,
@@ -1938,7 +1702,7 @@
             const targets = this.getActiveTargets(targetList);
             for (let idx = targets.length - 1; idx >= 0; idx--) {
                 const target = targets[idx];
-                if (!target || target.hp <= 0) continue;
+                if (!target || target.hp <= 0 || target.emerging) continue;
                 const tBox = target.getHurtbox ? target.getHurtbox() : {
                     x: target.x, y: target.y, width: target.width, height: target.height
                 };
@@ -2484,7 +2248,7 @@
                     const targets = this.getActiveTargets(targetList);
                     for (let idx = targets.length - 1; idx >= 0; idx--) {
                         const opponent = targets[idx];
-                        if (!opponent || opponent.hp <= 0) continue;
+                        if (!opponent || opponent.hp <= 0 || opponent.emerging) continue;
                         const oBox = opponent.getHurtbox ? opponent.getHurtbox() : {
                             x: opponent.x, y: opponent.y, width: opponent.width, height: opponent.height
                         };
@@ -3379,6 +3143,7 @@
         itemDrops.length = 0;
         floatingTexts.length = 0;
         afterimages.length = 0;
+        isPaused = false;
         resetScreenShake();
     }
 
@@ -3410,6 +3175,8 @@
     function startMatch() {
         ensureAudioContext();
         clearTransientEntities();
+        p1SelectIndex = ((p1SelectIndex % ROSTER.length) + ROSTER.length) % ROSTER.length;
+        p2SelectIndex = ((p2SelectIndex % ROSTER.length) + ROSTER.length) % ROSTER.length;
         const p1Profile = ROSTER[p1SelectIndex];
         const p1Height = 80 * (p1Profile.scale || 1);
 
@@ -3422,7 +3189,7 @@
             zombieKills = 0;
             waveKills = 0;
             lastBossWave = 0;
-            zombieSpawnTimer = 30;
+            zombieSpawnTimer = 20;
             p1Level = 1;
             p1Xp = 0;
             p1XpNeed = 100;
@@ -3456,6 +3223,20 @@
         ensureAudioContext();
         if (!keys[e.code]) {
             if (e.code === "KeyN") toggleSoundMute();
+
+            if (e.code === "Escape" && (gameState === "fight" || gameState === "zombie")) {
+                isPaused = !isPaused;
+                if (isPaused) stopBGM();
+                else if (!soundMuted) startBGM();
+                keys[e.code] = true;
+                return;
+            }
+
+            if (isPaused) {
+                if (e.code === "KeyC") backToSelect();
+                keys[e.code] = true;
+                return;
+            }
 
             if (gameState === "select") {
                 if (e.code === "KeyM" || e.code === "Tab") {
@@ -3827,6 +3608,31 @@
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         ctx.save();
+        if (isPaused && (gameState === "fight" || gameState === "zombie")) {
+            drawArenaBackground();
+            if (gameState === "zombie") {
+                zombies.forEach(z => z.draw());
+                player1?.draw();
+                drawZombieUI();
+            } else {
+                player1?.draw();
+                player2?.draw();
+                drawFightUI();
+            }
+            ctx.fillStyle = "rgba(10, 14, 28, 0.72)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#ffd166";
+            ctx.font = "bold 32px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("TẠM DỪNG [ESC]", canvas.width / 2, canvas.height / 2 - 8);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "15px Arial";
+            ctx.fillText("Bấm [ESC] để tiếp tục  •  [C] về chọn nhân vật", canvas.width / 2, canvas.height / 2 + 28);
+            ctx.restore();
+            requestAnimationFrame(gameLoop);
+            return;
+        }
+
         if (screenShakeTime > 0) {
             const dx = (Math.random() - 0.5) * 2 * screenShakeIntensity;
             const dy = (Math.random() - 0.5) * 2 * screenShakeIntensity;
