@@ -109,8 +109,7 @@
             bgmBusGain = null;
         }
         if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {
-            });
+            audioCtx.resume().catch(() => {});
         }
         return audioCtx;
     }
@@ -781,9 +780,7 @@
             this.maxLife = 11;
         }
 
-        update() {
-            this.life--;
-        }
+        update() { this.life--; }
 
         draw() {
             if (this.life <= 0) return;
@@ -1188,9 +1185,7 @@
             this.maxLife = 10;
         }
 
-        update() {
-            this.life--;
-        }
+        update() { this.life--; }
 
         draw() {
             if (this.life <= 0) return;
