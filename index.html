@@ -109,7 +109,8 @@
             bgmBusGain = null;
         }
         if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {});
+            audioCtx.resume().catch(() => {
+            });
         }
         return audioCtx;
     }
@@ -780,7 +781,9 @@
             this.maxLife = 11;
         }
 
-        update() { this.life--; }
+        update() {
+            this.life--;
+        }
 
         draw() {
             if (this.life <= 0) return;
@@ -1185,7 +1188,9 @@
             this.maxLife = 10;
         }
 
-        update() { this.life--; }
+        update() {
+            this.life--;
+        }
 
         draw() {
             if (this.life <= 0) return;
@@ -3128,6 +3133,62 @@
 
     let player1 = null;
     let player2 = null;
+
+    // ==================== VÀNG & KIM CƯƠNG ====================
+    const REWARDS = {
+        dragon: {gold: 100, diamond: 5},     // thắng Rồng 3 Đầu
+        versus: {gold: 50, diamond: 2},      // thắng trận 2 người
+        zombieWave: {gold: 20, diamond: 1}   // vượt qua 1 đợt Zombie
+    };
+    const CHEST_EVERY_WINS = 20;                 // cứ 20 ván thắng được 1 rương
+    const CHEST_REWARD = {gold: 500, diamond: 25}; // quà trong rương
+    const WALLET_KEY = "dai_chien_nguoi_que_wallet";
+    const wallets = {p1: {gold: 0, diamond: 0, wins: 0, chests: 0}, p2: {gold: 0, diamond: 0, wins: 0, chests: 0}};
+    let lastReward = null;
+
+    function loadWallets() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(WALLET_KEY));
+            for (const id of ["p1", "p2"]) {
+                for (const field of Object.keys(wallets[id])) {
+                    wallets[id][field] = Number(saved?.[id]?.[field]) || 0;
+                }
+            }
+        } catch (e) { /* trình duyệt chặn lưu trữ: chỉ giữ trong phiên chơi */
+        }
+    }
+
+    function grantReward(id, reward) {
+        wallets[id].gold += reward.gold;
+        wallets[id].diamond += reward.diamond;
+        try {
+            localStorage.setItem(WALLET_KEY, JSON.stringify(wallets));
+        } catch (e) {
+        }
+    }
+
+    function awardMatchWin() {
+        const id = player1.hp > 0 ? "p1" : "p2";
+        if (id === "p2" && player2.isBot) return; // bot thắng thì không ai được thưởng
+        const reward = player2.isBot ? REWARDS.dragon : REWARDS.versus;
+        wallets[id].wins++;
+        const chest = wallets[id].wins % CHEST_EVERY_WINS === 0;
+        if (chest) {
+            wallets[id].chests++;
+            wallets[id].gold += CHEST_REWARD.gold;
+            wallets[id].diamond += CHEST_REWARD.diamond;
+            playLevelUpSound();
+        }
+        grantReward(id, reward); // cộng thưởng trận và lưu ví
+        lastReward = {id, ...reward, chest};
+    }
+
+    function walletText(id) {
+        const w = wallets[id];
+        return `${id.toUpperCase()}: ${w.gold} vàng • ${w.diamond} kim cương • Rương: ${w.chests} (${w.wins % CHEST_EVERY_WINS}/${CHEST_EVERY_WINS} ván thắng)`;
+    }
+
+    loadWallets();
     const keys = {};
 
     function clearTransientEntities() {
@@ -3170,6 +3231,7 @@
     function startMatch() {
         ensureAudioContext();
         clearTransientEntities();
+        lastReward = null;
         p1SelectIndex = ((p1SelectIndex % ROSTER.length) + ROSTER.length) % ROSTER.length;
         p2SelectIndex = ((p2SelectIndex % ROSTER.length) + ROSTER.length) % ROSTER.length;
         const p1Profile = ROSTER[p1SelectIndex];
@@ -3507,6 +3569,11 @@
         ctx.fillStyle = "#f8fafc";
         ctx.font = "11.5px Arial";
         ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ/Lướt thấp: [S+Z] / [↓+Shift] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, canvas.width / 2, footerTopY + 26);
+
+        ctx.font = "bold 14px Arial";
+        ctx.fillStyle = "#ffd166";
+        ctx.fillText(walletText("p1"), canvas.width / 2, footerTopY + 52);
+        if (matchMode === "2p") ctx.fillText(walletText("p2"), canvas.width / 2, footerTopY + 72);
     }
 
     function drawFightUI() {
@@ -3649,6 +3716,8 @@
                 waveKills = 0;
                 zombieSpawnTimer = 25;
                 playWaveClearSound();
+                grantReward("p1", REWARDS.zombieWave);
+                spawnFloatingText(canvas.width / 2, 140, `+${REWARDS.zombieWave.gold} VÀNG  +${REWARDS.zombieWave.diamond} KIM CƯƠNG`, "#ffd166", 14);
                 spawnFloatingText(canvas.width / 2, 115, `ĐỢT ${zombieWave} BẮT ĐẦU!`, "#2ec4b6", 17);
             }
 
@@ -3715,6 +3784,7 @@
                     else drawGraceFrames--;
                     if (drawGraceFrames <= 0) {
                         gameState = "gameover";
+                        awardMatchWin();
                         stopBGM();
                     }
                 }
@@ -3776,6 +3846,19 @@
             ctx.font = "19px Arial";
             ctx.fillStyle = "#ffd166";
             ctx.fillText("Bấm [R] để chơi lại  •  Bấm [C] để chọn lại chế độ / nhân vật", canvas.width / 2, canvas.height / 2 + 48);
+
+            ctx.font = "bold 17px Arial";
+            ctx.fillStyle = "#80ed99";
+            if (lastReward) {
+                ctx.fillText(`${lastReward.id.toUpperCase()} nhận +${lastReward.gold} vàng, +${lastReward.diamond} kim cương`, canvas.width / 2, canvas.height / 2 + 84);
+            }
+            ctx.fillStyle = "#ffd166";
+            ctx.fillText(walletText("p1"), canvas.width / 2, canvas.height / 2 + 114);
+            if (matchMode === "2p") ctx.fillText(walletText("p2"), canvas.width / 2, canvas.height / 2 + 138);
+            if (lastReward?.chest) {
+                ctx.fillStyle = "#ff9f1c";
+                ctx.fillText(`MỞ RƯƠNG KHO BÁU! +${CHEST_REWARD.gold} vàng, +${CHEST_REWARD.diamond} kim cương`, canvas.width / 2, canvas.height / 2 + 168);
+            }
         }
 
         ctx.restore();
