@@ -64,7 +64,7 @@
         <span class="p1-text">P1:</span>
         Di chuyển: <b>A/D/W</b> | Quỳ/Lướt thấp: <b>S + Z</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b>
         | Quái:
-        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Tạm dừng: <b>Esc</b>
+        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Đổi nhạc: <b>T</b> | Tạm dừng: <b>Esc</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
@@ -153,6 +153,48 @@
     const BGM_BASS_LINE = [130.81, 130.81, 155.56, 174.61, 196.00, 174.61, 155.56, 146.83];
     const BGM_MELODY_LINE = [523.25, 0, 659.25, 587.33, 783.99, 0, 659.25, 523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 0];
 
+    // ==================== CHỌN NHẠC NỀN [T] ====================
+    const MUSIC_TRACKS = [
+        {name: "Chiến Đấu (gốc)", interval: BGM_BASE_INTERVAL_MS, wave: "triangle",
+            bass: BGM_BASS_LINE, melody: BGM_MELODY_LINE},
+        {name: "8-bit Sôi Động", interval: 120, wave: "square",
+            bass: [130.81, 196.00, 130.81, 196.00, 174.61, 261.63, 196.00, 293.66],
+            melody: [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 698.46, 880.00, 1046.5, 880.00, 783.99, 987.77, 1174.66, 987.77, 783.99, 0]},
+        {name: "Bóng Đêm", interval: 210, wave: "sawtooth",
+            bass: [110.00, 110.00, 103.83, 103.83, 98.00, 98.00, 103.83, 82.41],
+            melody: [440.00, 0, 0, 523.25, 493.88, 0, 415.30, 0, 440.00, 0, 659.25, 0, 622.25, 0, 0, 0]},
+        {name: "Thư Giãn", interval: 260, wave: "sine",
+            bass: [130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0],
+            melody: [659.25, 0, 783.99, 0, 880.00, 783.99, 0, 659.25, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0]},
+        {name: "Tắt Nhạc (giữ tiếng đánh)", interval: 200, wave: "sine", bass: [0], melody: [0]}
+    ];
+    const MUSIC_KEY = "dai_chien_nguoi_que_music";
+    let musicIndex = 0;
+    let previewTimer = null;
+    try {
+        const saved = Number(localStorage.getItem(MUSIC_KEY));
+        if (MUSIC_TRACKS[saved]) musicIndex = saved;
+    } catch (e) {}
+
+    function cycleMusic() {
+        musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
+        try {
+            localStorage.setItem(MUSIC_KEY, String(musicIndex));
+        } catch (e) {}
+        spawnFloatingText(canvas.width / 2, 105, `NHẠC: ${MUSIC_TRACKS[musicIndex].name}`, "#ffd166", 14);
+
+        stopBGM();
+        clearTimeout(previewTimer);
+        const inMatch = () => gameState === "fight" || gameState === "zombie";
+        if (soundMuted || isPaused) return;
+        startBGM();
+        if (!inMatch()) { // nghe thử 2,5 giây ngoài trận
+            previewTimer = setTimeout(() => {
+                if (!inMatch()) stopBGM();
+            }, 2500);
+        }
+    }
+
     function playBGMTick() {
         if (soundMuted || isPaused) return;
         const ctxInstance = ensureAudioContext();
@@ -162,7 +204,7 @@
         const now = ctxInstance.currentTime;
         const noteDur = Math.max(0.02, 0.14 / Math.sqrt(BGM_TEMPO_MULTIPLIER));
 
-        const bassFreq = BGM_BASS_LINE[bgmStep % BGM_BASS_LINE.length];
+        const bassFreq = MUSIC_TRACKS[musicIndex].bass[bgmStep % MUSIC_TRACKS[musicIndex].bass.length];
         if (bassFreq > 0) {
             const bassFilter = ctxInstance.createBiquadFilter();
             bassFilter.type = "lowpass";
@@ -195,14 +237,14 @@
             subOsc.stop(now + noteDur * 1.05 + 0.008);
         }
 
-        const melFreq = BGM_MELODY_LINE[bgmStep % BGM_MELODY_LINE.length];
+        const melFreq = MUSIC_TRACKS[musicIndex].melody[bgmStep % MUSIC_TRACKS[musicIndex].melody.length];
         if (melFreq > 0) {
             const osc = ctxInstance.createOscillator();
             const gain = ctxInstance.createGain();
-            osc.type = "triangle";
+            osc.type = MUSIC_TRACKS[musicIndex].wave;
             osc.frequency.setValueAtTime(melFreq, now);
             gain.gain.setValueAtTime(0.001, now);
-            gain.gain.linearRampToValueAtTime(BGM_MELODY_GAIN, now + 0.004);
+            gain.gain.linearRampToValueAtTime(BGM_MELODY_GAIN * (osc.type === "square" || osc.type === "sawtooth" ? 0.5 : 1), now + 0.004);
             gain.gain.exponentialRampToValueAtTime(0.001, now + noteDur * 0.92);
             osc.connect(gain);
             gain.connect(outNode);
@@ -215,7 +257,7 @@
     function startBGM() {
         if (bgmInterval || soundMuted) return;
         bgmStep = 0;
-        const intervalMs = Math.max(2, BGM_BASE_INTERVAL_MS / BGM_TEMPO_MULTIPLIER);
+        const intervalMs = Math.max(2, MUSIC_TRACKS[musicIndex].interval / BGM_TEMPO_MULTIPLIER);
         bgmInterval = setInterval(playBGMTick, intervalMs);
     }
 
@@ -3378,6 +3420,7 @@
         ensureAudioContext();
         if (!keys[e.code]) {
             if (e.code === "KeyN") toggleSoundMute();
+            if (e.code === "KeyT") cycleMusic();
 
             if (e.code === "Escape" && (gameState === "fight" || gameState === "zombie")) {
                 isPaused = !isPaused;
@@ -3687,7 +3730,7 @@
         ctx.fillText(walletText("p1"), canvas.width / 2, footerTopY + 52);
         if (matchMode === "2p") ctx.fillText(walletText("p2"), canvas.width / 2, footerTopY + 72);
         ctx.fillStyle = "#80ed99";
-        ctx.fillText("Bấm [H] để vào CỬA HÀNG", canvas.width / 2, footerTopY + (matchMode === "2p" ? 94 : 76));
+        ctx.fillText(`[H] Cửa hàng  •  [T] Đổi nhạc: ${MUSIC_TRACKS[musicIndex].name}`, canvas.width / 2, footerTopY + (matchMode === "2p" ? 94 : 76));
     }
 
     function drawFightUI() {
