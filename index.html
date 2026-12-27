@@ -18,6 +18,8 @@
         }
 
         canvas {
+            width: min(96vw, calc((100vh - 110px) * 2));
+            height: auto;
             border: 3px solid #eebbc3;
             border-radius: 12px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 28px rgba(238, 187, 195, 0.18);
@@ -27,7 +29,7 @@
         .controls {
             display: flex;
             justify-content: space-between;
-            width: 900px;
+            width: min(96vw, calc((100vh - 110px) * 2));
             margin-top: 12px;
             font-size: 11px;
             background: rgba(35, 41, 70, 0.92);
@@ -78,6 +80,12 @@
 <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+    const VIEW_W = 900;
+    const VIEW_H = 450;
+    const RENDER_SCALE = 2; // vẽ ở 1800x900 cho sắc nét
+    canvas.width = VIEW_W * RENDER_SCALE;
+    canvas.height = VIEW_H * RENDER_SCALE;
+    ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
 
     const GRAVITY = 0.6;
     const GROUND_Y = 360;
@@ -142,7 +150,7 @@
             startBGM();
         }
         spawnFloatingText(
-            canvas.width / 2,
+            VIEW_W / 2,
             85,
             soundMuted ? "ĐÃ TẮT ÂM THANH & NHẠC [N]" : "ĐÃ BẬT ÂM THANH & NHẠC [N]",
             soundMuted ? "#ff6b6b" : "#74c69d",
@@ -181,7 +189,7 @@
         try {
             localStorage.setItem(MUSIC_KEY, String(musicIndex));
         } catch (e) {}
-        spawnFloatingText(canvas.width / 2, 105, `NHẠC: ${MUSIC_TRACKS[musicIndex].name}`, "#ffd166", 14);
+        spawnFloatingText(VIEW_W / 2, 105, `NHẠC: ${MUSIC_TRACKS[musicIndex].name}`, "#ffd166", 14);
 
         stopBGM();
         clearTimeout(previewTimer);
@@ -896,7 +904,7 @@
 
     class ItemDrop {
         constructor(x, y, kind) {
-            this.x = Math.max(24, Math.min(canvas.width - 24, x));
+            this.x = Math.max(24, Math.min(VIEW_W - 24, x));
             this.y = y;
             this.kind = kind;
             this.size = 18;
@@ -983,7 +991,7 @@
     class ZombieEntity {
         constructor(x, type = "normal") {
             this.type = type;
-            this.facing = x < canvas.width / 2 ? 1 : -1;
+            this.facing = x < VIEW_W / 2 ? 1 : -1;
             this.x = x;
             this.countedKill = false;
             if (type === "boss") {
@@ -1083,7 +1091,7 @@
             this.y += this.vy;
             this.vx *= 0.78;
             if (this.x < -80) this.x = -80;
-            if (this.x + this.width > canvas.width + 80) this.x = canvas.width + 80 - this.width;
+            if (this.x + this.width > VIEW_W + 80) this.x = VIEW_W + 80 - this.width;
             if (Math.abs(this.vx) > 0.3) {
                 this.walkCycle += 0.22;
             }
@@ -1118,7 +1126,7 @@
             ctx.save();
             if (this.emerging) {
                 ctx.beginPath();
-                ctx.rect(-80, -80, canvas.width + 160, GROUND_Y + 80);
+                ctx.rect(-80, -80, VIEW_W + 160, GROUND_Y + 80);
                 ctx.clip();
 
                 ctx.strokeStyle = "rgba(20, 12, 8, 0.85)";
@@ -1147,12 +1155,12 @@
     }
 
     function spawnZombieWaveLogic() {
-        const p1Center = player1 ? (player1.x + player1.width / 2) : canvas.width / 2;
+        const p1Center = player1 ? (player1.x + player1.width / 2) : VIEW_W / 2;
         const pickGroundSpawnX = () => {
-            let spawnX = 90 + Math.random() * (canvas.width - 180);
+            let spawnX = 90 + Math.random() * (VIEW_W - 180);
             if (Math.abs(spawnX - p1Center) < 110) {
-                spawnX = p1Center < canvas.width / 2
-                    ? Math.min(canvas.width - 90, p1Center + 160)
+                spawnX = p1Center < VIEW_W / 2
+                    ? Math.min(VIEW_W - 90, p1Center + 160)
                     : Math.max(90, p1Center - 160);
             }
             return spawnX;
@@ -1161,7 +1169,7 @@
         if (zombieWave % 5 === 0 && lastBossWave !== zombieWave) {
             zombies.push(new ZombieEntity(pickGroundSpawnX(), "boss"));
             playDragonFireSound(true);
-            spawnFloatingText(canvas.width / 2, 130, `BOSS ZOMBIE ĐỢT ${zombieWave} TRỒI LÊN!`, "#ff4d6d", 18);
+            spawnFloatingText(VIEW_W / 2, 130, `BOSS ZOMBIE ĐỢT ${zombieWave} TRỒI LÊN!`, "#ff4d6d", 18);
             triggerScreenShake(9, 14);
             lastBossWave = zombieWave;
         }
@@ -1203,6 +1211,7 @@
             if (this.life <= 0) return;
             const alpha = Math.max(0, this.life / this.maxLife);
             ctx.save();
+            ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = alpha;
             ctx.fillStyle = this.color;
             ctx.shadowColor = this.color;
@@ -1233,6 +1242,7 @@
             if (this.life <= 0) return;
             const alpha = this.life / this.maxLife;
             ctx.save();
+            ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = alpha * 0.95;
             ctx.strokeStyle = this.color;
             ctx.shadowColor = this.color;
@@ -1271,7 +1281,33 @@
         }
     }
 
+    class ImpactRing {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.color = color;
+            this.life = 14;
+        }
+
+        update() { this.life--; }
+
+        draw() {
+            if (this.life <= 0) return;
+            const t = 1 - this.life / 14;
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = 1 - t;
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 5 * (1 - t) + 0.5;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 8 + 44 * t, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
     function spawnHitSparks(x, y, color, count = 12) {
+        if (count >= 14) particles.push(new ImpactRing(x, y, color));
         for (let i = 0; i < count; i++) {
             const angle = Math.random() * Math.PI * 2;
             const speed = 1.5 + Math.random() * 5.5;
@@ -1322,19 +1358,19 @@
         if (Math.random() < 0.35) {
             if (arena.id === "ice_valley") {
                 particles.push(new Particle(
-                    Math.random() * canvas.width, -5,
+                    Math.random() * VIEW_W, -5,
                     (Math.random() - 0.5) * 0.9, 1.1 + Math.random() * 1.2,
                     arena.ambientParticle, 2.3, 130, 0
                 ));
             } else if (arena.id === "volcano_forge") {
                 particles.push(new Particle(
-                    Math.random() * canvas.width, GROUND_Y,
+                    Math.random() * VIEW_W, GROUND_Y,
                     (Math.random() - 0.5) * 1.5, -1.3 - Math.random() * 1.6,
                     arena.ambientParticle, 2.5, 75, -0.01
                 ));
             } else {
                 particles.push(new Particle(
-                    Math.random() * canvas.width, GROUND_Y - 10 - Math.random() * 160,
+                    Math.random() * VIEW_W, GROUND_Y - 10 - Math.random() * 160,
                     (Math.random() - 0.5) * 0.5, -0.25 - Math.random() * 0.35,
                     arena.ambientParticle, 1.7, 95, 0
                 ));
@@ -1508,7 +1544,7 @@
                     }
                 }
             }
-            if (this.x < -140 || this.x > canvas.width + 140 || this.y < -60 || this.y > GROUND_Y + 20) {
+            if (this.x < -140 || this.x > VIEW_W + 140 || this.y < -60 || this.y > GROUND_Y + 20) {
                 this.active = false;
             }
         }
@@ -1800,14 +1836,14 @@
 
             if (this.skillType === "blink_strike") {
                 const dashDist = 145 * this.facing;
-                this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
+                this.x = Math.max(10, Math.min(VIEW_W - 10 - this.width, this.x + dashDist));
                 this.spawnDashTrail(oldX, this.x, cy);
                 slashes.push(new SlashEffect(this.x + this.width / 2 + this.facing * 20, cy, this.facing, this.meleeReach + 24, this.skillColor, false, this.isKneeling));
                 this.applySkillDamageToArea(targetList, this.x - 30, this.y, this.width + 60, this.height, dmg, 10, -4.5, "ÁM KÍCH");
                 triggerScreenShake(7, 8);
             } else if (this.skillType === "dash_thrust") {
                 const dashDist = 115 * this.facing;
-                this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x + dashDist));
+                this.x = Math.max(10, Math.min(VIEW_W - 10 - this.width, this.x + dashDist));
                 this.spawnDashTrail(oldX, this.x, cy);
                 slashes.push(new SlashEffect(this.x + this.width / 2, cy, this.facing, this.meleeReach + 34, this.skillColor, true, this.isKneeling));
                 const hitX = this.facing === 1 ? Math.min(oldX, this.x) : this.x - 65;
@@ -1946,7 +1982,7 @@
             const meteorDmg = Math.round(this.skillDamage * (this.isMonster ? 1.25 : 1.0));
 
             meteorOffsets.forEach((offset, idx) => {
-                const targetLandX = Math.max(40, Math.min(canvas.width - 40, anchorX + offset));
+                const targetLandX = Math.max(40, Math.min(VIEW_W - 40, anchorX + offset));
                 const fallVx = this.facing * (2.2 + idx * 0.25);
                 const startY = -55 - idx * 75;
                 const estFrames = (GROUND_Y - startY) / 10.6;
@@ -1978,7 +2014,7 @@
             this.width = 36 * this.scale;
             this.height = 84 * this.scale;
             this.y = Math.min(GROUND_Y - this.height, oldBottom - this.height);
-            this.x = Math.max(10, Math.min(canvas.width - 10 - this.width, this.x));
+            this.x = Math.max(10, Math.min(VIEW_W - 10 - this.width, this.x));
         }
 
         toggleMonsterForm(forceOff = false) {
@@ -2177,7 +2213,7 @@
                     playJumpSound();
                     spawnHitSparks(myCenterX, this.y + this.height, this.color, 6);
                 } else {
-                    const perpDir = myCenterX < canvas.width * 0.5 ? 1 : -1;
+                    const perpDir = myCenterX < VIEW_W * 0.5 ? 1 : -1;
                     this.vx += perpDir * this.moveSpeed * 0.65;
                 }
 
@@ -2351,7 +2387,7 @@
                 this.afterimageTick = 0;
             }
             if (this.x < 10) this.x = 10;
-            if (this.x + this.width > canvas.width - 10) this.x = canvas.width - 10 - this.width;
+            if (this.x + this.width > VIEW_W - 10) this.x = VIEW_W - 10 - this.width;
         }
 
         drawThreeHeadDragon() {
@@ -2540,7 +2576,7 @@
         skyGrad.addColorStop(0.55, arena.skyMid);
         skyGrad.addColorStop(1, arena.skyBottom);
         ctx.fillStyle = skyGrad;
-        ctx.fillRect(-20, -20, canvas.width + 40, GROUND_Y + 20);
+        ctx.fillRect(-20, -20, VIEW_W + 40, GROUND_Y + 20);
         for (let s of STARS) {
             const twinkle = 0.3 + 0.65 * Math.sin(now * 0.003 + s.phase);
             ctx.fillStyle = `rgba(255, 255, 255, ${twinkle.toFixed(2)})`;
@@ -2551,7 +2587,7 @@
         ctx.save();
         ctx.fillStyle = arena.cloudColor;
         for (let c of CLOUDS) {
-            const cx = ((c.x + now * 0.01 * c.speed) % (canvas.width + 200)) - 100;
+            const cx = ((c.x + now * 0.01 * c.speed) % (VIEW_W + 200)) - 100;
             ctx.beginPath();
             ctx.ellipse(cx, c.y, c.w * 0.5, c.h * 0.5, 0, 0, Math.PI * 2);
             ctx.ellipse(cx - c.w * 0.22, c.y + 4, c.w * 0.32, c.h * 0.38, 0, 0, Math.PI * 2);
@@ -2560,6 +2596,22 @@
         }
         ctx.restore();
         ctx.save();
+        const glow = ctx.createRadialGradient(arena.sunX, arena.sunY, 30, arena.sunX, arena.sunY, 260);
+        glow.addColorStop(0, arena.sunHalo);
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, VIEW_W, GROUND_Y);
+        ctx.globalAlpha = 0.07;
+        ctx.fillStyle = arena.sunColor;
+        for (let i = 0; i < 9; i++) {
+            const angle = i * Math.PI * 2 / 9 + now * 0.00008;
+            ctx.beginPath();
+            ctx.moveTo(arena.sunX, arena.sunY);
+            ctx.arc(arena.sunX, arena.sunY, 300, angle, angle + 0.16);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
         ctx.fillStyle = arena.sunHalo;
         ctx.beginPath();
         ctx.arc(arena.sunX, arena.sunY, 96, 0, Math.PI * 2);
@@ -2579,8 +2631,8 @@
         ctx.lineTo(375, 245);
         ctx.lineTo(540, 325);
         ctx.lineTo(710, 255);
-        ctx.lineTo(canvas.width + 20, 310);
-        ctx.lineTo(canvas.width + 20, GROUND_Y);
+        ctx.lineTo(VIEW_W + 20, 310);
+        ctx.lineTo(VIEW_W + 20, GROUND_Y);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = arena.midMountain;
@@ -2591,8 +2643,8 @@
         ctx.lineTo(410, 232);
         ctx.lineTo(580, 322);
         ctx.lineTo(750, 248);
-        ctx.lineTo(canvas.width + 20, 304);
-        ctx.lineTo(canvas.width + 20, GROUND_Y);
+        ctx.lineTo(VIEW_W + 20, 304);
+        ctx.lineTo(VIEW_W + 20, GROUND_Y);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = arena.mountainColor;
@@ -2603,8 +2655,8 @@
         ctx.lineTo(440, 215);
         ctx.lineTo(610, 315);
         ctx.lineTo(780, 240);
-        ctx.lineTo(canvas.width + 20, 295);
-        ctx.lineTo(canvas.width + 20, GROUND_Y);
+        ctx.lineTo(VIEW_W + 20, 295);
+        ctx.lineTo(VIEW_W + 20, GROUND_Y);
         ctx.closePath();
         ctx.fill();
         if (arena.id === "ice_valley") {
@@ -2622,6 +2674,11 @@
             ctx.closePath();
             ctx.fill();
         }
+        const mist = ctx.createLinearGradient(0, GROUND_Y - 90, 0, GROUND_Y);
+        mist.addColorStop(0, "rgba(255, 255, 255, 0)");
+        mist.addColorStop(1, "rgba(255, 255, 255, 0.11)");
+        ctx.fillStyle = mist;
+        ctx.fillRect(-20, GROUND_Y - 90, VIEW_W + 40, 90);
         const pillarPositions = [110, 450, 790];
         pillarPositions.forEach((px, i) => {
             const topY = 120 + (i % 2) * 35;
@@ -2632,16 +2689,16 @@
             ctx.lineWidth = 1;
             ctx.strokeRect(px - 18, topY, 36, GROUND_Y - topY);
         });
-        const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, canvas.height);
+        const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, VIEW_H);
         groundGrad.addColorStop(0, arena.groundTop);
         groundGrad.addColorStop(0.18, arena.groundMid);
         groundGrad.addColorStop(0.2, arena.groundRockTop);
         groundGrad.addColorStop(1, arena.groundRockBottom);
         ctx.fillStyle = groundGrad;
-        ctx.fillRect(-20, GROUND_Y, canvas.width + 40, canvas.height - GROUND_Y + 30);
+        ctx.fillRect(-20, GROUND_Y, VIEW_W + 40, VIEW_H - GROUND_Y + 30);
         ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
         ctx.lineWidth = 1.5;
-        for (let gx = 40; gx < canvas.width; gx += 95) {
+        for (let gx = 40; gx < VIEW_W; gx += 95) {
             ctx.beginPath();
             ctx.moveTo(gx, GROUND_Y + 26);
             ctx.lineTo(gx + 28, GROUND_Y + 48);
@@ -2656,8 +2713,50 @@
         ctx.fillStyle = arena.trimColor;
         ctx.shadowColor = arena.trimColor;
         ctx.shadowBlur = 14;
-        ctx.fillRect(-20, GROUND_Y, canvas.width + 40, 4);
+        ctx.fillRect(-20, GROUND_Y, VIEW_W + 40, 4);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = arena.trimColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let gx = 6; gx < VIEW_W; gx += 17) {
+            const sway = Math.sin(now * 0.002 + gx) * 2;
+            const h = 4 + (gx * 7) % 6;
+            ctx.moveTo(gx - 3, GROUND_Y);
+            ctx.lineTo(gx - 4 + sway, GROUND_Y - h * 0.7);
+            ctx.moveTo(gx, GROUND_Y);
+            ctx.lineTo(gx + sway, GROUND_Y - h);
+            ctx.moveTo(gx + 3, GROUND_Y);
+            ctx.lineTo(gx + 4 + sway, GROUND_Y - h * 0.6);
+        }
+        if (arena.id !== "volcano_forge") ctx.stroke();
         ctx.restore();
+        const vignette = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 220, VIEW_W / 2, VIEW_H / 2, 540);
+        vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vignette.addColorStop(1, "rgba(0, 0, 0, 0.45)");
+        ctx.fillStyle = vignette;
+        ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40);
+    }
+
+    // vẽ nét 3 lớp: viền tối, màu chính, lõi sáng
+    function strokeGlossy() {
+        const width = ctx.lineWidth;
+        const color = ctx.strokeStyle;
+        const blur = ctx.shadowBlur;
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(5, 8, 20, 0.85)";
+        ctx.lineWidth = width + 3;
+        ctx.stroke();
+        ctx.shadowBlur = blur;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = width * 0.3;
+        ctx.stroke();
+        ctx.shadowBlur = blur;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
     }
 
     function drawStickmanFigure({
@@ -2829,7 +2928,12 @@
         }
         ctx.beginPath();
         ctx.arc(centerX, headY, 11 * scale, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(12, 16, 34, 0.88)";
+        ctx.fill();
+        ctx.restore();
+        strokeGlossy();
         ctx.shadowBlur = isMonster ? 10 : 4;
         ctx.shadowColor = isMonster ? "#ffe600" : accent;
         ctx.fillStyle = isMonster ? "#ffe600" : "#ffffff";
@@ -2841,7 +2945,7 @@
         ctx.beginPath();
         ctx.moveTo(centerX, neckY);
         ctx.lineTo(centerX, hipY);
-        ctx.stroke();
+        strokeGlossy();
         ctx.strokeStyle = accent;
         ctx.lineWidth = 2.8 * scale;
         ctx.beginPath();
@@ -2869,7 +2973,7 @@
             ctx.moveTo(centerX, hipY);
             ctx.lineTo(backKneeX, backKneeY);
             ctx.lineTo(centerX - facing * 14 * scale, bottomY);
-            ctx.stroke();
+            strokeGlossy();
 
             const frontKneeX = centerX + facing * 12 * scale;
             const frontKneeY = hipY + 8 * scale;
@@ -2877,7 +2981,7 @@
             ctx.moveTo(centerX, hipY);
             ctx.lineTo(frontKneeX, frontKneeY);
             ctx.lineTo(centerX + facing * 14 * scale, bottomY);
-            ctx.stroke();
+            strokeGlossy();
         } else {
             let legSwing = Math.sin(walkCycle) * 12 * scale;
             ctx.beginPath();
@@ -2885,7 +2989,7 @@
             ctx.lineTo(centerX - 10 * scale + legSwing, bottomY);
             ctx.moveTo(centerX, hipY);
             ctx.lineTo(centerX + 10 * scale - legSwing, bottomY);
-            ctx.stroke();
+            strokeGlossy();
         }
         let shoulderY = neckY + 6 * scale;
         let handX = centerX + (facing * 18 * scale);
@@ -2900,7 +3004,7 @@
         ctx.beginPath();
         ctx.moveTo(centerX, shoulderY);
         ctx.lineTo(handX, handY);
-        ctx.stroke();
+        strokeGlossy();
         ctx.translate(handX, handY);
         ctx.shadowBlur = isMonster ? 14 : 8;
         if (!isRanged) {
@@ -3285,14 +3389,14 @@
     function drawShopScreen() {
         drawArenaBackground();
         ctx.fillStyle = "rgba(10, 14, 29, 0.85)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffd166";
         ctx.font = "bold 26px Arial";
-        ctx.fillText(`CỬA HÀNG • NGƯỜI MUA: ${shopBuyer.toUpperCase()}`, canvas.width / 2, 45);
+        ctx.fillText(`CỬA HÀNG • NGƯỜI MUA: ${shopBuyer.toUpperCase()}`, VIEW_W / 2, 45);
         const w = wallets[shopBuyer];
         ctx.font = "bold 15px Arial";
-        ctx.fillText(`${w.gold} vàng  •  ${w.diamond} kim cương`, canvas.width / 2, 74);
+        ctx.fillText(`${w.gold} vàng  •  ${w.diamond} kim cương`, VIEW_W / 2, 74);
 
         SHOP_ITEMS.forEach((item, i) => {
             const y = 98 + i * 82;
@@ -3320,11 +3424,11 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#80ed99";
         ctx.font = "bold 14px Arial";
-        ctx.fillText(shopMessage, canvas.width / 2, 372);
+        ctx.fillText(shopMessage, VIEW_W / 2, 372);
         ctx.fillStyle = "#e2e8f0";
         ctx.font = "13px Arial";
         const switchHint = matchMode === "2p" ? "[P] đổi người mua  •  " : "";
-        ctx.fillText(`Bấm [1] [2] [3] để mua  •  ${switchHint}[H] hoặc [Esc] để thoát`, canvas.width / 2, 410);
+        ctx.fillText(`Bấm [1] [2] [3] để mua  •  ${switchHint}[H] hoặc [Esc] để thoát`, VIEW_W / 2, 410);
     }
     const keys = {};
 
@@ -3355,14 +3459,14 @@
     function nudgeSelectP1(step = 1) {
         p1SelectIndex = (p1SelectIndex + step + ROSTER.length) % ROSTER.length;
         playSlashSound();
-        spawnFloatingText(canvas.width * 0.25, 76, `P1: ${ROSTER[p1SelectIndex].name}`, "#00d2ff", 13);
+        spawnFloatingText(VIEW_W * 0.25, 76, `P1: ${ROSTER[p1SelectIndex].name}`, "#00d2ff", 13);
     }
 
     function nudgeSelectP2(step = 1) {
         if (matchMode !== "2p") return;
         p2SelectIndex = (p2SelectIndex + step + ROSTER.length) % ROSTER.length;
         playSlashSound();
-        spawnFloatingText(canvas.width * 0.75, 76, `P2: ${ROSTER[p2SelectIndex].name}`, "#ff6b6b", 13);
+        spawnFloatingText(VIEW_W * 0.75, 76, `P2: ${ROSTER[p2SelectIndex].name}`, "#ff6b6b", 13);
     }
 
     function startMatch() {
@@ -3559,7 +3663,7 @@
         ctx.save();
         ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
         ctx.beginPath();
-        ctx.roundRect(24, 16, canvas.width - 48, 55, 8);
+        ctx.roundRect(24, 16, VIEW_W - 48, 55, 8);
         ctx.fill();
         ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
         ctx.lineWidth = 1;
@@ -3585,29 +3689,29 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#2ec4b6";
         ctx.font = "bold 18px Arial";
-        ctx.fillText(`SINH TỒN ZOMBIE - ĐỢT ${zombieWave} (${waveKills}/${waveNeed})`, canvas.width / 2, 38);
+        ctx.fillText(`SINH TỒN ZOMBIE - ĐỢT ${zombieWave} (${waveKills}/${waveNeed})`, VIEW_W / 2, 38);
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "12px Arial";
-        ctx.fillText(`Tổng diệt: ${zombieKills} • Đam: ${currentDmg} • Sàn: ${ARENAS[currentArenaIndex].name}`, canvas.width / 2, 58);
+        ctx.fillText(`Tổng diệt: ${zombieKills} • Đam: ${currentDmg} • Sàn: ${ARENAS[currentArenaIndex].name}`, VIEW_W / 2, 58);
 
         ctx.textAlign = "right";
         ctx.fillStyle = "#ff595e";
         ctx.font = "bold 14px Arial";
-        ctx.fillText(`Zombie trên sân: ${zombies.length}`, canvas.width - 40, 42);
+        ctx.fillText(`Zombie trên sân: ${zombies.length}`, VIEW_W - 40, 42);
 
         const activeBoss = zombies.find(z => z.type === "boss");
         const hudY = activeBoss ? 102 : 78;
         if (activeBoss) {
             ctx.fillStyle = "rgba(180, 0, 0, 0.88)";
-            ctx.fillRect(canvas.width / 2 - 180, 76, 360, 16);
+            ctx.fillRect(VIEW_W / 2 - 180, 76, 360, 16);
             ctx.fillStyle = "#ff4d6d";
-            ctx.fillRect(canvas.width / 2 - 180, 76, Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 360), 16);
+            ctx.fillRect(VIEW_W / 2 - 180, 76, Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 360), 16);
             ctx.strokeStyle = "#ffffff";
-            ctx.strokeRect(canvas.width / 2 - 180, 76, 360, 16);
+            ctx.strokeRect(VIEW_W / 2 - 180, 76, 360, 16);
             ctx.fillStyle = "#ffffff";
             ctx.font = "bold 11px Arial";
             ctx.textAlign = "center";
-            ctx.fillText(`BOSS KHỔNG LỒ: ${activeBoss.hp} / ${activeBoss.maxHp}`, canvas.width / 2, 88);
+            ctx.fillText(`BOSS KHỔNG LỒ: ${activeBoss.hp} / ${activeBoss.maxHp}`, VIEW_W / 2, 88);
         }
 
         drawPlayerCooldownHud(player1, "left", hudY);
@@ -3617,11 +3721,11 @@
     function drawSelectScreen() {
         drawArenaBackground();
         ctx.fillStyle = "rgba(10, 14, 29, 0.78)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.fillStyle = "#ffd166";
         ctx.font = "bold 22px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(`CHỌN NHÂN VẬT (${ROSTER.length} ĐẤU SĨ), CHẾ ĐỘ & SÀN ĐẤU`, canvas.width / 2, 26);
+        ctx.fillText(`CHỌN NHÂN VẬT (${ROSTER.length} ĐẤU SĨ), CHẾ ĐỘ & SÀN ĐẤU`, VIEW_W / 2, 26);
         ctx.font = "bold 12.5px Arial";
         let modeText = "CHẾ ĐỘ: 1P vs RỒNG 3 ĐẦU [M]";
         let modeColor = "#ff4d6d";
@@ -3634,7 +3738,7 @@
         }
         ctx.fillStyle = modeColor;
         const arenaLabel = `SÀN ĐẤU: ${ARENAS[currentArenaIndex].name} (${currentArenaIndex + 1}/${ARENAS.length}) [B]`;
-        ctx.fillText(`${modeText}   •   ${arenaLabel}`, canvas.width / 2, 47);
+        ctx.fillText(`${modeText}   •   ${arenaLabel}`, VIEW_W / 2, 47);
 
         const cols = 4;
         const rows = Math.ceil(ROSTER.length / cols);
@@ -3643,7 +3747,7 @@
         const gapX = 14;
         const gapY = 8;
         const totalWidth = cols * cardWidth + (cols - 1) * gapX;
-        const startX = (canvas.width - totalWidth) / 2;
+        const startX = (VIEW_W - totalWidth) / 2;
         const startY = 58;
 
         ROSTER.forEach((char, idx) => {
@@ -3685,7 +3789,7 @@
             ctx.font = "9px Arial";
             ctx.fillText(`HP:${char.maxHp} • Đam:${char.meleeDamage} • Tốc:${char.moveSpeed}`, x + 54, y + 33);
             ctx.fillStyle = char.skillColor || "#94a3b8";
-            ctx.fillText(char.desc, x + 54, y + 48);
+            ctx.fillText(char.desc, x + 54, y + 48, cardWidth - 60);
 
             ctx.font = "bold 9.5px Arial";
             if (isP1) {
@@ -3711,26 +3815,26 @@
         if (matchMode === "2p") {
             const p2Char = ROSTER[p2SelectIndex];
             ctx.fillStyle = "#ff6b6b";
-            ctx.fillText(`P2: ${p2Char.name} ${p2Ready ? "(ĐÃ CHỐT - ↓ nhồi / P đổi)" : "(←/→, ↓ nhồi, Enter chốt)"}`, canvas.width - 36, footerTopY);
+            ctx.fillText(`P2: ${p2Char.name} ${p2Ready ? "(ĐÃ CHỐT - ↓ nhồi / P đổi)" : "(←/→, ↓ nhồi, Enter chốt)"}`, VIEW_W - 36, footerTopY);
         } else if (matchMode === "zombie") {
             ctx.fillStyle = "#2ec4b6";
-            ctx.fillText("Zombie: Bấm Space chốt để đại chiến thây ma & Boss", canvas.width - 36, footerTopY);
+            ctx.fillText("Zombie: Bấm Space chốt để đại chiến thây ma & Boss", VIEW_W - 36, footerTopY);
         } else {
             ctx.fillStyle = "#ff6b6b";
-            ctx.fillText("BOT: Rồng 3 Đầu Hỏa Ngục (HP: 260 • Thả Thiên Thạch Lửa)", canvas.width - 36, footerTopY);
+            ctx.fillText("BOT: Rồng 3 Đầu Hỏa Ngục (HP: 260 • Thả Thiên Thạch Lửa)", VIEW_W - 36, footerTopY);
         }
 
         ctx.textAlign = "center";
         ctx.fillStyle = "#f8fafc";
         ctx.font = "11.5px Arial";
-        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ/Lướt thấp: [S+Z] / [↓+Shift] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, canvas.width / 2, footerTopY + 26);
+        ctx.fillText(`Chiêu riêng: [X] (P1) / [/] (P2) • Quỳ/Lướt thấp: [S+Z] / [↓+Shift] • [M] Chế độ • [B] Sàn • [N] Âm thanh (${soundMuted ? "Tắt" : "Bật"})`, VIEW_W / 2, footerTopY + 26);
 
         ctx.font = "bold 14px Arial";
         ctx.fillStyle = "#ffd166";
-        ctx.fillText(walletText("p1"), canvas.width / 2, footerTopY + 52);
-        if (matchMode === "2p") ctx.fillText(walletText("p2"), canvas.width / 2, footerTopY + 72);
+        ctx.fillText(walletText("p1"), VIEW_W / 2, footerTopY + 52);
+        if (matchMode === "2p") ctx.fillText(walletText("p2"), VIEW_W / 2, footerTopY + 72);
         ctx.fillStyle = "#80ed99";
-        ctx.fillText(`[H] Cửa hàng  •  [T] Đổi nhạc: ${MUSIC_TRACKS[musicIndex].name}`, canvas.width / 2, footerTopY + (matchMode === "2p" ? 94 : 76));
+        ctx.fillText(`[H] Cửa hàng  •  [T] Đổi nhạc: ${MUSIC_TRACKS[musicIndex].name}`, VIEW_W / 2, footerTopY + (matchMode === "2p" ? 94 : 76));
     }
 
     function drawFightUI() {
@@ -3749,6 +3853,8 @@
         ctx.fill();
         ctx.shadowBlur = 0;
 
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(32, 23, Math.max(0, p1Width - 4), 7);
         ctx.strokeStyle = "rgba(255,255,255,0.78)";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(30, 22, 350, 20);
@@ -3775,6 +3881,9 @@
         ctx.strokeStyle = "rgba(255,255,255,0.78)";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(520, 22, 350, 20);
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(522 + (350 - p2BarWidth), 23, Math.max(0, p2BarWidth - 4), 7);
+        ctx.fillStyle = player2.color;
 
         ctx.textAlign = "right";
         if (player2.isThreeHeadDragon) {
@@ -3788,12 +3897,12 @@
         ctx.shadowBlur = 14;
         ctx.font = "bold 24px Arial";
         ctx.textAlign = "center";
-        ctx.fillText("VS", canvas.width / 2, 40);
+        ctx.fillText("VS", VIEW_W / 2, 40);
 
         ctx.shadowBlur = 0;
         ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
         ctx.font = "11.5px Arial";
-        ctx.fillText(ARENAS[currentArenaIndex].name, canvas.width / 2, 60);
+        ctx.fillText(ARENAS[currentArenaIndex].name, VIEW_W / 2, 60);
 
         drawPlayerCooldownHud(player1, "left", 70);
         drawPlayerCooldownHud(player2, "right", 70);
@@ -3824,7 +3933,7 @@
     }
 
     function gameLoop() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, VIEW_W, VIEW_H);
 
         ctx.save();
         if (isPaused && (gameState === "fight" || gameState === "zombie")) {
@@ -3839,14 +3948,14 @@
                 drawFightUI();
             }
             ctx.fillStyle = "rgba(10, 14, 28, 0.72)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillRect(0, 0, VIEW_W, VIEW_H);
             ctx.fillStyle = "#ffd166";
             ctx.font = "bold 32px Arial";
             ctx.textAlign = "center";
-            ctx.fillText("TẠM DỪNG [ESC]", canvas.width / 2, canvas.height / 2 - 8);
+            ctx.fillText("TẠM DỪNG [ESC]", VIEW_W / 2, VIEW_H / 2 - 8);
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "15px Arial";
-            ctx.fillText("Bấm [ESC] để tiếp tục  •  [C] về chọn nhân vật", canvas.width / 2, canvas.height / 2 + 28);
+            ctx.fillText("Bấm [ESC] để tiếp tục  •  [C] về chọn nhân vật", VIEW_W / 2, VIEW_H / 2 + 28);
             ctx.restore();
             requestAnimationFrame(gameLoop);
             return;
@@ -3876,8 +3985,8 @@
                 zombieSpawnTimer = 25;
                 playWaveClearSound();
                 grantReward("p1", REWARDS.zombieWave);
-                spawnFloatingText(canvas.width / 2, 140, `+${REWARDS.zombieWave.gold} VÀNG  +${REWARDS.zombieWave.diamond} KIM CƯƠNG`, "#ffd166", 14);
-                spawnFloatingText(canvas.width / 2, 115, `ĐỢT ${zombieWave} BẮT ĐẦU!`, "#2ec4b6", 17);
+                spawnFloatingText(VIEW_W / 2, 140, `+${REWARDS.zombieWave.gold} VÀNG  +${REWARDS.zombieWave.diamond} KIM CƯƠNG`, "#ffd166", 14);
+                spawnFloatingText(VIEW_W / 2, 115, `ĐỢT ${zombieWave} BẮT ĐẦU!`, "#2ec4b6", 17);
             }
 
             handleFightInput();
@@ -3934,7 +4043,7 @@
             if (player1.hp <= 0 || player2.hp <= 0) {
                 if (player1.hp <= 0 && player2.hp <= 0) {
                     playDrawSound();
-                    spawnFloatingText(canvas.width / 2, canvas.height / 2 - 65, "CẢ HAI CÙNG GỤC NGÃ!", "#ffd166", 16);
+                    spawnFloatingText(VIEW_W / 2, VIEW_H / 2 - 65, "CẢ HAI CÙNG GỤC NGÃ!", "#ffd166", 16);
                     gameState = "gameover";
                     drawGraceFrames = 0;
                     stopBGM();
@@ -3968,16 +4077,16 @@
 
             const isDrawMatch = matchMode !== "zombie" && player1.hp <= 0 && player2.hp <= 0;
             ctx.fillStyle = "rgba(10, 14, 28, 0.78)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
             ctx.fillStyle = "#fff";
             ctx.textAlign = "center";
             if (matchMode === "zombie") {
                 ctx.font = "bold 30px Arial";
-                ctx.fillText("BẠN ĐÃ BỊ TẤN CÔNG!", canvas.width / 2, canvas.height / 2 - 34);
+                ctx.fillText("BẠN ĐÃ BỊ TẤN CÔNG!", VIEW_W / 2, VIEW_H / 2 - 34);
                 ctx.font = "bold 18px Arial";
                 ctx.fillStyle = "#cbd5e1";
-                ctx.fillText(`Tiêu diệt: ${zombieKills} Zombie  •  Đợt ${zombieWave}  •  Cấp ${p1Level}`, canvas.width / 2, canvas.height / 2 + 2);
+                ctx.fillText(`Tiêu diệt: ${zombieKills} Zombie  •  Đợt ${zombieWave}  •  Cấp ${p1Level}`, VIEW_W / 2, VIEW_H / 2 + 2);
             } else {
                 const p2Label = player2.isThreeHeadDragon ? "BOT RỒNG 3 ĐẦU" : "P2";
                 let winnerText;
@@ -3992,31 +4101,31 @@
                     ctx.shadowColor = "#ffd166";
                     ctx.shadowBlur = 18;
                 }
-                ctx.fillText(winnerText, canvas.width / 2, canvas.height / 2 - 18);
+                ctx.fillText(winnerText, VIEW_W / 2, VIEW_H / 2 - 18);
                 if (isDrawMatch) {
                     ctx.shadowBlur = 0;
                     ctx.font = "bold 15px Arial";
                     ctx.fillStyle = "#e2e8f0";
-                    ctx.fillText("Hai đấu sĩ gục ngã cùng lúc • Bất phân thắng bại", canvas.width / 2, canvas.height / 2 + 12);
+                    ctx.fillText("Hai đấu sĩ gục ngã cùng lúc • Bất phân thắng bại", VIEW_W / 2, VIEW_H / 2 + 12);
                 }
                 ctx.restore();
             }
 
             ctx.font = "19px Arial";
             ctx.fillStyle = "#ffd166";
-            ctx.fillText("Bấm [R] để chơi lại  •  Bấm [C] để chọn lại chế độ / nhân vật", canvas.width / 2, canvas.height / 2 + 48);
+            ctx.fillText("Bấm [R] để chơi lại  •  Bấm [C] để chọn lại chế độ / nhân vật", VIEW_W / 2, VIEW_H / 2 + 48);
 
             ctx.font = "bold 17px Arial";
             ctx.fillStyle = "#80ed99";
             if (lastReward) {
-                ctx.fillText(`${lastReward.id.toUpperCase()} nhận +${lastReward.gold} vàng, +${lastReward.diamond} kim cương`, canvas.width / 2, canvas.height / 2 + 84);
+                ctx.fillText(`${lastReward.id.toUpperCase()} nhận +${lastReward.gold} vàng, +${lastReward.diamond} kim cương`, VIEW_W / 2, VIEW_H / 2 + 84);
             }
             ctx.fillStyle = "#ffd166";
-            ctx.fillText(walletText("p1"), canvas.width / 2, canvas.height / 2 + 114);
-            if (matchMode === "2p") ctx.fillText(walletText("p2"), canvas.width / 2, canvas.height / 2 + 138);
+            ctx.fillText(walletText("p1"), VIEW_W / 2, VIEW_H / 2 + 114);
+            if (matchMode === "2p") ctx.fillText(walletText("p2"), VIEW_W / 2, VIEW_H / 2 + 138);
             if (lastReward?.chest) {
                 ctx.fillStyle = "#ff9f1c";
-                ctx.fillText(`MỞ RƯƠNG KHO BÁU! +${CHEST_REWARD.gold} vàng, +${CHEST_REWARD.diamond} kim cương`, canvas.width / 2, canvas.height / 2 + 168);
+                ctx.fillText(`MỞ RƯƠNG KHO BÁU! +${CHEST_REWARD.gold} vàng, +${CHEST_REWARD.diamond} kim cương`, VIEW_W / 2, VIEW_H / 2 + 168);
             }
         }
 
