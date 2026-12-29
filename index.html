@@ -66,7 +66,8 @@
         <span class="p1-text">P1:</span>
         Di chuyển: <b>A/D/W</b> | Quỳ/Lướt thấp: <b>S + Z</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b>
         | Quái:
-        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Đổi nhạc: <b>T</b> | Tạm dừng: <b>Esc</b>
+        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Đổi nhạc:
+        <b>T</b> | Phát sáng: <b>G</b> | Tạm dừng: <b>Esc</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
@@ -86,6 +87,20 @@
     canvas.width = VIEW_W * RENDER_SCALE;
     canvas.height = VIEW_H * RENDER_SCALE;
     ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
+
+    // Phát sáng (shadowBlur) rất nặng máy nên mặc định tắt, bấm [G] để bật
+    let glowEnabled = false;
+    const blurProp = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ctx), "shadowBlur");
+    if (blurProp) {
+        Object.defineProperty(ctx, "shadowBlur", {
+            get() {
+                return blurProp.get.call(ctx);
+            },
+            set(value) {
+                blurProp.set.call(ctx, glowEnabled ? value : 0);
+            }
+        });
+    }
 
     const GRAVITY = 0.6;
     const GROUND_Y = 360;
@@ -117,7 +132,8 @@
             bgmBusGain = null;
         }
         if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {});
+            audioCtx.resume().catch(() => {
+            });
         }
         return audioCtx;
     }
@@ -163,17 +179,25 @@
 
     // ==================== CHỌN NHẠC NỀN [T] ====================
     const MUSIC_TRACKS = [
-        {name: "Chiến Đấu (gốc)", interval: BGM_BASE_INTERVAL_MS, wave: "triangle",
-            bass: BGM_BASS_LINE, melody: BGM_MELODY_LINE},
-        {name: "8-bit Sôi Động", interval: 120, wave: "square",
+        {
+            name: "Chiến Đấu (gốc)", interval: BGM_BASE_INTERVAL_MS, wave: "triangle",
+            bass: BGM_BASS_LINE, melody: BGM_MELODY_LINE
+        },
+        {
+            name: "8-bit Sôi Động", interval: 120, wave: "square",
             bass: [130.81, 196.00, 130.81, 196.00, 174.61, 261.63, 196.00, 293.66],
-            melody: [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 698.46, 880.00, 1046.5, 880.00, 783.99, 987.77, 1174.66, 987.77, 783.99, 0]},
-        {name: "Bóng Đêm", interval: 210, wave: "sawtooth",
+            melody: [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 698.46, 880.00, 1046.5, 880.00, 783.99, 987.77, 1174.66, 987.77, 783.99, 0]
+        },
+        {
+            name: "Bóng Đêm", interval: 210, wave: "sawtooth",
             bass: [110.00, 110.00, 103.83, 103.83, 98.00, 98.00, 103.83, 82.41],
-            melody: [440.00, 0, 0, 523.25, 493.88, 0, 415.30, 0, 440.00, 0, 659.25, 0, 622.25, 0, 0, 0]},
-        {name: "Thư Giãn", interval: 260, wave: "sine",
+            melody: [440.00, 0, 0, 523.25, 493.88, 0, 415.30, 0, 440.00, 0, 659.25, 0, 622.25, 0, 0, 0]
+        },
+        {
+            name: "Thư Giãn", interval: 260, wave: "sine",
             bass: [130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0],
-            melody: [659.25, 0, 783.99, 0, 880.00, 783.99, 0, 659.25, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0]},
+            melody: [659.25, 0, 783.99, 0, 880.00, 783.99, 0, 659.25, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0]
+        },
         {name: "Tắt Nhạc (giữ tiếng đánh)", interval: 200, wave: "sine", bass: [0], melody: [0]}
     ];
     const MUSIC_KEY = "dai_chien_nguoi_que_music";
@@ -182,13 +206,15 @@
     try {
         const saved = Number(localStorage.getItem(MUSIC_KEY));
         if (MUSIC_TRACKS[saved]) musicIndex = saved;
-    } catch (e) {}
+    } catch (e) {
+    }
 
     function cycleMusic() {
         musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
         try {
             localStorage.setItem(MUSIC_KEY, String(musicIndex));
-        } catch (e) {}
+        } catch (e) {
+        }
         spawnFloatingText(VIEW_W / 2, 105, `NHẠC: ${MUSIC_TRACKS[musicIndex].name}`, "#ffd166", 14);
 
         stopBGM();
@@ -830,7 +856,9 @@
             this.maxLife = 11;
         }
 
-        update() { this.life--; }
+        update() {
+            this.life--;
+        }
 
         draw() {
             if (this.life <= 0) return;
@@ -989,7 +1017,7 @@
     }
 
     class ZombieEntity {
-        constructor(x, type = "normal") {
+        constructor(x, type = "normal", entry = "ground") {
             this.type = type;
             this.facing = x < VIEW_W / 2 ? 1 : -1;
             this.x = x;
@@ -1048,6 +1076,20 @@
             this.walkCycle = 0;
             this.hitFlash = 0;
             this.attackCooldown = 0;
+
+            this.falling = entry === "sky";
+            if (entry !== "ground") {
+                this.emerging = false;
+                this.emergeTimer = 0;
+                if (this.falling) {
+                    this.y = -this.height - 10;
+                } else {
+                    this.y = GROUND_Y - this.height;
+                    this.x = entry === "left" ? -this.width - 10 : VIEW_W + 10;
+                    this.facing = entry === "left" ? 1 : -1;
+                    this.isGrounded = true;
+                }
+            }
         }
 
         update(target) {
@@ -1084,6 +1126,22 @@
 
             if (this.hitFlash > 0) this.hitFlash--;
             if (this.attackCooldown > 0) this.attackCooldown--;
+
+            if (this.falling) {
+                this.vy = Math.min(9, this.vy + 0.25);
+                this.y += this.vy;
+                this.x += this.vx; // vẫn bị đánh văng khi đang rơi
+                this.vx *= 0.78;
+                if (this.y + this.height >= GROUND_Y) {
+                    this.falling = false;
+                    this.y = GROUND_Y - this.height;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    spawnKneelDust(this.x + this.width / 2, GROUND_Y, this.facing, this.scale * 1.2, this.accent);
+                    triggerScreenShake(3, 6);
+                }
+                return;
+            }
             const dx = target.x - this.x;
             this.facing = dx >= 0 ? 1 : -1;
             this.vx += this.facing * this.moveSpeed * 0.35;
@@ -1124,6 +1182,13 @@
 
         draw() {
             ctx.save();
+            if (this.falling) {
+                ctx.strokeStyle = "rgba(255, 77, 109, 0.85)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(this.x + this.width / 2, GROUND_Y + 1, 22 * this.scale, 5.5, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
             if (this.emerging) {
                 ctx.beginPath();
                 ctx.rect(-80, -80, VIEW_W + 160, GROUND_Y + 80);
@@ -1141,7 +1206,7 @@
                 color: this.hitFlash > 0 ? "#ffffff" : this.color,
                 accent: this.accent, facing: this.facing, scale: this.scale,
                 walkCycle: this.walkCycle, isRanged: false, isAttacking: false,
-                meleeWeapon: "sword", isMonster: this.type === "boss", showShadow: !this.emerging
+                meleeWeapon: "sword", isMonster: this.type === "boss", showShadow: !this.emerging && !this.falling
             });
             ctx.restore();
 
@@ -1180,7 +1245,12 @@
             let zType = "normal";
             if (rand < 0.25) zType = "fast";
             else if (rand > 0.8) zType = "tank";
-            zombies.push(new ZombieEntity(pickGroundSpawnX(), zType));
+            // 35% đi từ 2 phía, 30% rơi từ trời, 35% chui dưới đất
+            const roll = Math.random();
+            let entry = "ground";
+            if (roll < 0.35) entry = Math.random() < 0.5 ? "left" : "right";
+            else if (roll < 0.65) entry = "sky";
+            zombies.push(new ZombieEntity(pickGroundSpawnX(), zType, entry));
         } else {
             zombieSpawnTimer--;
         }
@@ -1236,7 +1306,9 @@
             this.maxLife = 10;
         }
 
-        update() { this.life--; }
+        update() {
+            this.life--;
+        }
 
         draw() {
             if (this.life <= 0) return;
@@ -1289,7 +1361,9 @@
             this.life = 14;
         }
 
-        update() { this.life--; }
+        update() {
+            this.life--;
+        }
 
         draw() {
             if (this.life <= 0) return;
@@ -3284,7 +3358,10 @@
     const CHEST_EVERY_WINS = 20;                 // cứ 20 ván thắng được 1 rương
     const CHEST_REWARD = {gold: 500, diamond: 25}; // quà trong rương
     const WALLET_KEY = "dai_chien_nguoi_que_wallet";
-    const wallets = {p1: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}, p2: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}};
+    const wallets = {
+        p1: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0},
+        p2: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}
+    };
     let lastReward = null;
 
     function loadWallets() {
@@ -3295,7 +3372,8 @@
                     wallets[id][field] = Number(saved?.[id]?.[field]) || 0;
                 }
             }
-        } catch (e) { /* trình duyệt chặn lưu trữ: chỉ giữ trong phiên chơi */ }
+        } catch (e) { /* trình duyệt chặn lưu trữ: chỉ giữ trong phiên chơi */
+        }
     }
 
     function grantReward(id, reward) {
@@ -3303,7 +3381,8 @@
         wallets[id].diamond += reward.diamond;
         try {
             localStorage.setItem(WALLET_KEY, JSON.stringify(wallets));
-        } catch (e) {}
+        } catch (e) {
+        }
     }
 
     function awardMatchWin() {
@@ -3331,9 +3410,30 @@
 
     // ==================== CỬA HÀNG ====================
     const SHOP_ITEMS = [
-        {field: "hpLv", name: "Giáp Sinh Lực", effect: "+10 máu tối đa mỗi cấp", currency: "gold", basePrice: 100, maxLv: 10},
-        {field: "dmgLv", name: "Đá Mài Vũ Khí", effect: "+2 sát thương cận chiến và tầm xa mỗi cấp", currency: "gold", basePrice: 150, maxLv: 10},
-        {field: "cdLv", name: "Ngọc Hồi Chiêu", effect: "Giảm 6% thời gian hồi chiêu mỗi cấp", currency: "diamond", basePrice: 10, maxLv: 5}
+        {
+            field: "hpLv",
+            name: "Giáp Sinh Lực",
+            effect: "+10 máu tối đa mỗi cấp",
+            currency: "gold",
+            basePrice: 100,
+            maxLv: 10
+        },
+        {
+            field: "dmgLv",
+            name: "Đá Mài Vũ Khí",
+            effect: "+2 sát thương cận chiến và tầm xa mỗi cấp",
+            currency: "gold",
+            basePrice: 150,
+            maxLv: 10
+        },
+        {
+            field: "cdLv",
+            name: "Ngọc Hồi Chiêu",
+            effect: "Giảm 6% thời gian hồi chiêu mỗi cấp",
+            currency: "diamond",
+            basePrice: 10,
+            maxLv: 5
+        }
     ];
     let shopBuyer = "p1";
     let shopMessage = "";
@@ -3430,6 +3530,7 @@
         const switchHint = matchMode === "2p" ? "[P] đổi người mua  •  " : "";
         ctx.fillText(`Bấm [1] [2] [3] để mua  •  ${switchHint}[H] hoặc [Esc] để thoát`, VIEW_W / 2, 410);
     }
+
     const keys = {};
 
     function clearTransientEntities() {
@@ -3525,6 +3626,10 @@
         if (!keys[e.code]) {
             if (e.code === "KeyN") toggleSoundMute();
             if (e.code === "KeyT") cycleMusic();
+            if (e.code === "KeyG") {
+                glowEnabled = !glowEnabled;
+                spawnFloatingText(VIEW_W / 2, 125, glowEnabled ? "BẬT PHÁT SÁNG [G]" : "TẮT PHÁT SÁNG [G]", "#ffd166", 14);
+            }
 
             if (e.code === "Escape" && (gameState === "fight" || gameState === "zombie")) {
                 isPaused = !isPaused;
