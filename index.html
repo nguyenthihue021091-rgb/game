@@ -66,8 +66,7 @@
         <span class="p1-text">P1:</span>
         Di chuyển: <b>A/D/W</b> | Quỳ/Lướt thấp: <b>S + Z</b> | Đánh: <b>Space</b> | Đổi VK: <b>E</b> | Chiêu: <b>X</b>
         | Quái:
-        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Đổi nhạc:
-        <b>T</b> | Phát sáng: <b>G</b> | Tạm dừng: <b>Esc</b>
+        <b>Q</b> | Ném giáo/Lướt thấp: <b>Z</b> | Chế độ: <b>M</b> | Sàn: <b>B</b> | Âm thanh: <b>N</b> | Đổi nhạc: <b>T</b> | Phát sáng: <b>G</b> | Tạm dừng: <b>Esc</b>
     </div>
     <div>
         <span class="p2-text">P2:</span>
@@ -93,12 +92,8 @@
     const blurProp = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ctx), "shadowBlur");
     if (blurProp) {
         Object.defineProperty(ctx, "shadowBlur", {
-            get() {
-                return blurProp.get.call(ctx);
-            },
-            set(value) {
-                blurProp.set.call(ctx, glowEnabled ? value : 0);
-            }
+            get() { return blurProp.get.call(ctx); },
+            set(value) { blurProp.set.call(ctx, glowEnabled ? value : 0); }
         });
     }
 
@@ -132,8 +127,7 @@
             bgmBusGain = null;
         }
         if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {
-            });
+            audioCtx.resume().catch(() => {});
         }
         return audioCtx;
     }
@@ -179,25 +173,17 @@
 
     // ==================== CHỌN NHẠC NỀN [T] ====================
     const MUSIC_TRACKS = [
-        {
-            name: "Chiến Đấu (gốc)", interval: BGM_BASE_INTERVAL_MS, wave: "triangle",
-            bass: BGM_BASS_LINE, melody: BGM_MELODY_LINE
-        },
-        {
-            name: "8-bit Sôi Động", interval: 120, wave: "square",
+        {name: "Chiến Đấu (gốc)", interval: BGM_BASE_INTERVAL_MS, wave: "triangle",
+            bass: BGM_BASS_LINE, melody: BGM_MELODY_LINE},
+        {name: "8-bit Sôi Động", interval: 120, wave: "square",
             bass: [130.81, 196.00, 130.81, 196.00, 174.61, 261.63, 196.00, 293.66],
-            melody: [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 698.46, 880.00, 1046.5, 880.00, 783.99, 987.77, 1174.66, 987.77, 783.99, 0]
-        },
-        {
-            name: "Bóng Đêm", interval: 210, wave: "sawtooth",
+            melody: [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 698.46, 880.00, 1046.5, 880.00, 783.99, 987.77, 1174.66, 987.77, 783.99, 0]},
+        {name: "Bóng Đêm", interval: 210, wave: "sawtooth",
             bass: [110.00, 110.00, 103.83, 103.83, 98.00, 98.00, 103.83, 82.41],
-            melody: [440.00, 0, 0, 523.25, 493.88, 0, 415.30, 0, 440.00, 0, 659.25, 0, 622.25, 0, 0, 0]
-        },
-        {
-            name: "Thư Giãn", interval: 260, wave: "sine",
+            melody: [440.00, 0, 0, 523.25, 493.88, 0, 415.30, 0, 440.00, 0, 659.25, 0, 622.25, 0, 0, 0]},
+        {name: "Thư Giãn", interval: 260, wave: "sine",
             bass: [130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0],
-            melody: [659.25, 0, 783.99, 0, 880.00, 783.99, 0, 659.25, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0]
-        },
+            melody: [659.25, 0, 783.99, 0, 880.00, 783.99, 0, 659.25, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0]},
         {name: "Tắt Nhạc (giữ tiếng đánh)", interval: 200, wave: "sine", bass: [0], melody: [0]}
     ];
     const MUSIC_KEY = "dai_chien_nguoi_que_music";
@@ -206,15 +192,13 @@
     try {
         const saved = Number(localStorage.getItem(MUSIC_KEY));
         if (MUSIC_TRACKS[saved]) musicIndex = saved;
-    } catch (e) {
-    }
+    } catch (e) {}
 
     function cycleMusic() {
         musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
         try {
             localStorage.setItem(MUSIC_KEY, String(musicIndex));
-        } catch (e) {
-        }
+        } catch (e) {}
         spawnFloatingText(VIEW_W / 2, 105, `NHẠC: ${MUSIC_TRACKS[musicIndex].name}`, "#ffd166", 14);
 
         stopBGM();
@@ -759,6 +743,34 @@
             meleeCooldown: 34, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 18, rangedCooldown: 24,
             skillName: "Hư Không Phá Thiên", skillType: "void_blast", skillCooldownMax: 360, skillDamage: 38,
             skillColor: "#c77dff", desc: "Chiêu: Hư Không Phá Thiên (6.0s) • Mũ sừng", hasSpecialLook: true
+        },
+        {
+            id: "red_samurai", name: "Hồng Diệp Kiếm Hào", color: "#ff6392", accent: "#ffd6e0", scale: 1.0,
+            maxHp: 104, moveSpeed: 5.6, jumpPower: 13.5, meleeWeapon: "sword", meleeDamage: 20, meleeReach: 74,
+            meleeCooldown: 24, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 12, rangedCooldown: 22,
+            skillName: "Nhất Đao Đoạn Phong", skillType: "dash_thrust", skillCooldownMax: 265, skillDamage: 27,
+            skillColor: "#ff6392", desc: "Nón lá • Lướt chém (4.4s)", hasSpecialLook: true
+        },
+        {
+            id: "light_angel", name: "Thiên Sứ Ánh Sáng", color: "#ffe8a3", accent: "#ffffff", scale: 1.02,
+            maxHp: 98, moveSpeed: 5.4, jumpPower: 14.8, meleeWeapon: "spear", meleeDamage: 15, meleeReach: 90,
+            meleeCooldown: 27, rangedWeapon: "bow", projectileType: "arrow", rangedDamage: 15, rangedCooldown: 19,
+            skillName: "Tam Quang Tiễn", skillType: "triple_shot", skillCooldownMax: 270, skillDamage: 18,
+            skillColor: "#fff3b0", desc: "Đôi cánh • 3 mũi tên (4.5s)", hasSpecialLook: true
+        },
+        {
+            id: "mecha_x9", name: "Cơ Giáp X-9", color: "#3ddc97", accent: "#e0fff4", scale: 1.18,
+            maxHp: 140, moveSpeed: 4.0, jumpPower: 12.0, meleeWeapon: "sword", meleeDamage: 19, meleeReach: 72,
+            meleeCooldown: 30, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 17, rangedCooldown: 22,
+            skillName: "Pháo Plasma", skillType: "void_blast", skillCooldownMax: 345, skillDamage: 32,
+            skillColor: "#3ddc97", desc: "Robot • Pháo plasma (5.8s)", hasSpecialLook: true
+        },
+        {
+            id: "poison_king", name: "Độc Vương", color: "#a7e635", accent: "#c77dff", scale: 1.05,
+            maxHp: 110, moveSpeed: 4.9, jumpPower: 13.0, meleeWeapon: "spear", meleeDamage: 17, meleeReach: 88,
+            meleeCooldown: 28, rangedWeapon: "gun", projectileType: "bullet", rangedDamage: 12, rangedCooldown: 20,
+            skillName: "Độc Trảm", skillType: "wave_slash", skillCooldownMax: 270, skillDamage: 26,
+            skillColor: "#a7e635", desc: "Vương miện • Sóng độc (4.5s)", hasSpecialLook: true
         }
     ];
 
@@ -856,9 +868,7 @@
             this.maxLife = 11;
         }
 
-        update() {
-            this.life--;
-        }
+        update() { this.life--; }
 
         draw() {
             if (this.life <= 0) return;
@@ -1306,9 +1316,7 @@
             this.maxLife = 10;
         }
 
-        update() {
-            this.life--;
-        }
+        update() { this.life--; }
 
         draw() {
             if (this.life <= 0) return;
@@ -1361,9 +1369,7 @@
             this.life = 14;
         }
 
-        update() {
-            this.life--;
-        }
+        update() { this.life--; }
 
         draw() {
             if (this.life <= 0) return;
@@ -2862,7 +2868,64 @@
             }
         }
 
-        if (profileId === "shadow_ninja") {
+        if (profileId === "red_samurai") {
+            ctx.save();
+            ctx.fillStyle = "#d9a441";
+            ctx.beginPath();
+            ctx.moveTo(centerX - 20 * scale, headY - 7 * scale);
+            ctx.lineTo(centerX, headY - 23 * scale);
+            ctx.lineTo(centerX + 20 * scale, headY - 7 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        } else if (profileId === "light_angel") {
+            ctx.save();
+            ctx.globalAlpha = 0.8;
+            ctx.fillStyle = "#ffffff";
+            for (let k = 0; k < 3; k++) {
+                ctx.beginPath();
+                ctx.moveTo(centerX - facing * 3 * scale, neckY + (4 + k * 5) * scale);
+                ctx.lineTo(centerX - facing * (36 - k * 7) * scale, neckY + (-14 + k * 13) * scale);
+                ctx.lineTo(centerX - facing * 3 * scale, neckY + (12 + k * 5) * scale);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.strokeStyle = "#ffd166";
+            ctx.lineWidth = 2.5 * scale;
+            ctx.beginPath();
+            ctx.ellipse(centerX, headY - 18 * scale, 10 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        } else if (profileId === "mecha_x9") {
+            ctx.save();
+            ctx.fillStyle = "#64748b";
+            ctx.fillRect(centerX - facing * 16 * scale - 5 * scale, neckY + 2 * scale, 10 * scale, 22 * scale);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 2 * scale;
+            ctx.beginPath();
+            ctx.moveTo(centerX, headY - 11 * scale);
+            ctx.lineTo(centerX, headY - 21 * scale);
+            ctx.stroke();
+            ctx.fillStyle = "#ff4d6d";
+            ctx.beginPath();
+            ctx.arc(centerX, headY - 22 * scale, 3 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        } else if (profileId === "poison_king") {
+            ctx.save();
+            ctx.fillStyle = "#c77dff";
+            ctx.beginPath();
+            ctx.moveTo(centerX - 11 * scale, headY - 8 * scale);
+            ctx.lineTo(centerX - 12 * scale, headY - 21 * scale);
+            ctx.lineTo(centerX - 5 * scale, headY - 14 * scale);
+            ctx.lineTo(centerX, headY - 23 * scale);
+            ctx.lineTo(centerX + 5 * scale, headY - 14 * scale);
+            ctx.lineTo(centerX + 12 * scale, headY - 21 * scale);
+            ctx.lineTo(centerX + 11 * scale, headY - 8 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        } else if (profileId === "shadow_ninja") {
             ctx.save();
             ctx.fillStyle = accent;
             ctx.globalAlpha = 0.85;
@@ -3358,10 +3421,7 @@
     const CHEST_EVERY_WINS = 20;                 // cứ 20 ván thắng được 1 rương
     const CHEST_REWARD = {gold: 500, diamond: 25}; // quà trong rương
     const WALLET_KEY = "dai_chien_nguoi_que_wallet";
-    const wallets = {
-        p1: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0},
-        p2: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}
-    };
+    const wallets = {p1: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}, p2: {gold: 0, diamond: 0, wins: 0, chests: 0, hpLv: 0, dmgLv: 0, cdLv: 0}};
     let lastReward = null;
 
     function loadWallets() {
@@ -3372,8 +3432,7 @@
                     wallets[id][field] = Number(saved?.[id]?.[field]) || 0;
                 }
             }
-        } catch (e) { /* trình duyệt chặn lưu trữ: chỉ giữ trong phiên chơi */
-        }
+        } catch (e) { /* trình duyệt chặn lưu trữ: chỉ giữ trong phiên chơi */ }
     }
 
     function grantReward(id, reward) {
@@ -3381,8 +3440,7 @@
         wallets[id].diamond += reward.diamond;
         try {
             localStorage.setItem(WALLET_KEY, JSON.stringify(wallets));
-        } catch (e) {
-        }
+        } catch (e) {}
     }
 
     function awardMatchWin() {
@@ -3410,30 +3468,9 @@
 
     // ==================== CỬA HÀNG ====================
     const SHOP_ITEMS = [
-        {
-            field: "hpLv",
-            name: "Giáp Sinh Lực",
-            effect: "+10 máu tối đa mỗi cấp",
-            currency: "gold",
-            basePrice: 100,
-            maxLv: 10
-        },
-        {
-            field: "dmgLv",
-            name: "Đá Mài Vũ Khí",
-            effect: "+2 sát thương cận chiến và tầm xa mỗi cấp",
-            currency: "gold",
-            basePrice: 150,
-            maxLv: 10
-        },
-        {
-            field: "cdLv",
-            name: "Ngọc Hồi Chiêu",
-            effect: "Giảm 6% thời gian hồi chiêu mỗi cấp",
-            currency: "diamond",
-            basePrice: 10,
-            maxLv: 5
-        }
+        {field: "hpLv", name: "Giáp Sinh Lực", effect: "+10 máu tối đa mỗi cấp", currency: "gold", basePrice: 100, maxLv: 10},
+        {field: "dmgLv", name: "Đá Mài Vũ Khí", effect: "+2 sát thương cận chiến và tầm xa mỗi cấp", currency: "gold", basePrice: 150, maxLv: 10},
+        {field: "cdLv", name: "Ngọc Hồi Chiêu", effect: "Giảm 6% thời gian hồi chiêu mỗi cấp", currency: "diamond", basePrice: 10, maxLv: 5}
     ];
     let shopBuyer = "p1";
     let shopMessage = "";
@@ -3530,7 +3567,6 @@
         const switchHint = matchMode === "2p" ? "[P] đổi người mua  •  " : "";
         ctx.fillText(`Bấm [1] [2] [3] để mua  •  ${switchHint}[H] hoặc [Esc] để thoát`, VIEW_W / 2, 410);
     }
-
     const keys = {};
 
     function clearTransientEntities() {
@@ -3848,9 +3884,9 @@
         const cols = 4;
         const rows = Math.ceil(ROSTER.length / cols);
         const cardWidth = 198;
-        const cardHeight = 62;
+        const cardHeight = 50;
         const gapX = 14;
-        const gapY = 8;
+        const gapY = 5;
         const totalWidth = cols * cardWidth + (cols - 1) * gapX;
         const startX = (VIEW_W - totalWidth) / 2;
         const startY = 58;
@@ -3883,29 +3919,29 @@
 
             const previewScale = Math.min(char.scale || 1, 0.85) * 0.44;
             drawStickmanFigure({
-                centerX: x + 28, topY: y + 11, color: char.color, accent: char.accent,
+                centerX: x + 28, topY: y + 13, color: char.color, accent: char.accent,
                 facing: 1, scale: previewScale, meleeWeapon: char.meleeWeapon, profileId: char.id
             });
             ctx.fillStyle = "#fff";
             ctx.font = "bold 11px Arial";
             ctx.textAlign = "left";
-            ctx.fillText(char.name, x + 54, y + 18);
+            ctx.fillText(char.name, x + 54, y + 15);
             ctx.fillStyle = "#cbd5e1";
             ctx.font = "9px Arial";
-            ctx.fillText(`HP:${char.maxHp} • Đam:${char.meleeDamage} • Tốc:${char.moveSpeed}`, x + 54, y + 33);
+            ctx.fillText(`HP:${char.maxHp} • Đam:${char.meleeDamage} • Tốc:${char.moveSpeed}`, x + 54, y + 29, cardWidth - 60);
             ctx.fillStyle = char.skillColor || "#94a3b8";
-            ctx.fillText(char.desc, x + 54, y + 48, cardWidth - 60);
+            ctx.fillText(char.desc, x + 54, y + 43, cardWidth - 60);
 
             ctx.font = "bold 9.5px Arial";
             if (isP1) {
                 ctx.fillStyle = "#00d2ff";
                 ctx.textAlign = "right";
-                ctx.fillText(p1Ready ? "P1 [READY]" : "P1", x + cardWidth - 7, y + 17);
+                ctx.fillText(p1Ready ? "P1 [READY]" : "P1", x + cardWidth - 7, y + 15);
             }
             if (isP2) {
                 ctx.fillStyle = "#ff6b6b";
                 ctx.textAlign = "right";
-                ctx.fillText(p2Ready ? "[READY] P2" : "P2", x + cardWidth - 7, y + (isP1 ? 30 : 17));
+                ctx.fillText(p2Ready ? "[READY] P2" : "P2", x + cardWidth - 7, y + (isP1 ? 28 : 15));
             }
         });
 
